@@ -1,0 +1,20 @@
+rules_version = '2';
+
+// Balıkçı Defteri – Firestore güvenlik kuralları
+// Yalnızca aşağıda e-postası yazan kişiler verileri görebilir ve kayıt girebilir.
+// E-postaları KÜÇÜK HARFLE, Firebase > Authentication > Users bölümünde açtığınız hesaplarla aynı yazın.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function aileden() {
+      return request.auth != null && request.auth.token.email in [
+        'baba@ornek.com',
+        'abi1@ornek.com',
+        'abi2@ornek.com',
+        'ben@ornek.com'
+      ];
+    }
+    match /{belge=**} {
+      allow read, write: if aileden();
+    }
+  }
+}
