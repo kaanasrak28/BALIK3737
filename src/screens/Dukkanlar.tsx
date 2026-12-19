@@ -101,7 +101,10 @@ function ShopHero({ id }: { id: string }) {
   const shop = s.cfg.shops.find((x) => x.id === id)!;
   const file = useRef<HTMLInputElement>(null);
   // Fotoğraf konmadıysa ailenin gönderdiği dükkan fotoğrafı
-  const photo = shop.photo ?? DEFAULT_PHOTO[shop.pazar ? 'pazarlar' : fold(shop.name)];
+  // Pazarlardan yalnızca Kuzeykent'in fotoğrafı var; diğer pazarlarda fotoğraf alanı hiç yok
+  const kuzey = fold(shop.name) === 'kuzeykent';
+  const noPic = !!shop.pazar && !kuzey;
+  const photo = shop.photo ?? DEFAULT_PHOTO[kuzey ? 'pazarlar' : fold(shop.name)];
   const setPhoto = async (f: File) => {
     try {
       const photo = await resizePhoto(f, 900, 0.7);
@@ -111,6 +114,12 @@ function ShopHero({ id }: { id: string }) {
       toast('Fotoğraf okunamadı');
     }
   };
+  if (noPic)
+    return (
+      <div className="shophero">
+        <h2 style={{ margin: '4px 4px 0' }}>🧺 {shop.name} Pazarı</h2>
+      </div>
+    );
   return (
     <div className="shophero">
       <button type="button" className="pic" onClick={() => file.current?.click()} aria-label="Dükkan fotoğrafını değiştir">
