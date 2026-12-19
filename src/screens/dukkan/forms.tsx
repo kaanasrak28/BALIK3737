@@ -215,16 +215,19 @@ export function ExpenseForm({ prev, onClose, shop, day, cat: cat0 }: { prev: Exp
       <Field label="Kategori">
         <Chips options={cats} value={cat} onChange={setCat} />
       </Field>
-      <Field label="Hangi dükkanın masrafı?">
-        <select value={shopId} onChange={(e) => setShopId(e.target.value)}>
-          <option value={GENEL}>Genel (tüm işletme)</option>
-          {s.cfg.shops.map((x) => (
-            <option key={x.id} value={x.id}>
-              {x.name}
-            </option>
-          ))}
-        </select>
-      </Field>
+      {/* Bir dükkanın Masraf sekmesinden açıldıysa masraf o dükkanındır; ayrıca sorulmaz */}
+      {!shop && (
+        <Field label="Hangi dükkanın masrafı?">
+          <select value={shopId} onChange={(e) => setShopId(e.target.value)}>
+            <option value={GENEL}>Genel (tüm işletme)</option>
+            {s.cfg.shops.map((x) => (
+              <option key={x.id} value={x.id}>
+                {x.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+      )}
       <Field label="Açıklama">
         <textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder={cat === 'Personel' ? 'Kime, ne için? (ör. Ahmet – maaş)' : 'ör. Samsun dönüşü mazot'} />
       </Field>

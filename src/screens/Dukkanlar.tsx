@@ -45,9 +45,9 @@ export function Dukkanlar() {
       <div className="subtabs">
         <Seg
           options={[
+            { id: ANA, label: '📦 Depo' },
             ...s.cfg.shops.filter((x) => !x.pazar).map((x) => ({ id: x.id, label: x.name })),
             ...(pazarlar.length ? [{ id: PAZAR, label: '🧺 Pazarlar' }] : []),
-            { id: ANA, label: '📦 Depo' },
           ]}
           value={isAna ? ANA : isPazar ? PAZAR : shop.id}
           onChange={setShop}

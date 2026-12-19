@@ -34,6 +34,7 @@ export function CikisForm({ depot, productId, onClose }: { depot: string; produc
     const q = parseNum(qty);
     if (!pid) return setErr('Balık seçin.');
     if (!(q > 0)) return setErr('Kaç kasa çıktığını yazın.');
+    if (q > cur + 0.0005 && !confirm(`Depoda ${num(cur)} ${s.unitOf(pid)} var, siz ${num(q)} yazdınız. Yine de kaydedilsin mi?`)) return;
     const type: MoveType = dest === 'toptan' ? 'toptan' : dest === 'fire' ? 'fire' : s.depotIds.has(dest) ? 'transfer' : 'sevk';
     const m: MoveInput = { date, type, productId: pid, qty: round3(q), from: depot };
     if (type === 'sevk' || type === 'transfer') m.to = dest;

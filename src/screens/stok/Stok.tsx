@@ -10,6 +10,8 @@ import { Sheet } from '../../ui/Sheet';
 import { toast } from '../../ui/toast';
 import { FishPic } from '../../ui/FishPic';
 import { AlimForm } from './AlimForm';
+import { MoveEdit } from './MoveEdit';
+import { deleteMove } from '../../data/ops';
 import { CikisForm } from './CikisForm';
 
 type Form = { kind: 'alim' } | { kind: 'cikis'; productId?: string };
@@ -106,7 +108,27 @@ function FishSheet({ depot, productId, onClose, onOut }: { depot: string; produc
   const s = useShopData();
   const me = s.me ?? { id: s.uid, name: 'Bilinmeyen' };
   const cur = s.stock.find((x) => x.id === stockId(depot, productId))?.qty ?? 0;
-  const [count, setCount] = useState('');
+  const [count, setCount] = useState(String(round3(Math.max(cur, 0))).replace('.', ','));
+  const [edit, setEdit] = useState<Move | null>(null);
+  const u = s.unitOf(productId);
+  const setTo = (c: number, msg: string) => {
+    const d = round3(c - cur);
+    if (Math.abs(d) < 0.0005) return toast('Kayıt zaten doğru.', 'info');
+    addMove(me, { date: s.today, type: 'sayim', productId, qty: d, to: depot, counted: round3(c) }, s.depotIds);
+    toast(msg);
+    onClose();
+  };
+  const clear = () => {
+    if (!confirm(`${s.productName(productId)} depodan silinsin mi? (Depoda 0 ${u} görünecek)`)) return;
+    setTo(0, 'Depodan silindi');
+  };
+  const tapMove = (m: Move) => {
+    if (m.type !== 'sayim') return setEdit(m);
+    if (confirm('Bu sayım düzeltmesi silinsin mi?')) {
+      deleteMove(m, s.depotIds);
+      toast('Silindi');
+    }
+  };
   const hist = useMemo(
     () =>
       s.moves
@@ -117,32 +139,36 @@ function FishSheet({ depot, productId, onClose, onOut }: { depot: string; produc
   );
   const fix = () => {
     const c = parseNum(count);
-    if (!count.trim() || !Number.isFinite(c) || c < 0) return toast('Saydığınız kasa sayısını yazın.', 'err');
-    const d = round3(c - cur);
-    if (Math.abs(d) < 0.0005) return toast('Kayıt zaten doğru.', 'info');
-    addMove(me, { date: s.today, type: 'sayim', productId, qty: d, to: depot, counted: round3(c) }, s.depotIds);
-    toast('Stok düzeltildi');
-    onClose();
+    if (!count.trim() || !Number.isFinite(c) || c < 0) return toast(`Depoda gerçekte kaç ${u} olduğunu yazın.`, 'err');
+    setTo(c, 'Düzeltildi');
   };
   return (
     <Sheet title={s.productName(productId)} onClose={onClose}>
       <div className="bigcount">
         {num(cur)}
-        <small>kasa depoda</small>
+        <small>{u} depoda</small>
       </div>
+      {cur < 0 && (
+        <div className="card warnbox small" style={{ margin: '6px 0 10px' }}>
+          Depoda olandan fazla gönderilmiş. Aşağıdan doğru sayıyı yazıp “Kaydet”e basın, ya da yanlış girilen hareketi düzeltin / silin.
+        </div>
+      )}
       {cur > 0 && (
         <button className="btn primary block" style={{ margin: '8px 0 14px' }} onClick={onOut}>
           ➖ Çıkış yap
         </button>
       )}
-      <Group label="Sayım: gerçekte kaç kasa var?" hint="Saydığınız sayıyı yazıp “Düzelt”e basın; kayıt ona göre düzelir.">
+      <Group label={`✏️ Düzenle: depoda gerçekte kaç ${u} var?`} hint="Doğru sayıyı yazıp “Kaydet”e basın; depo ona göre düzelir.">
         <div className="row">
           <Stepper value={count} onChange={setCount} />
-          <button className="btn" onClick={fix}>
-            Düzelt
+          <button className="btn primary" onClick={fix}>
+            Kaydet
           </button>
         </div>
       </Group>
+      <button className="btn danger block" style={{ marginTop: 6 }} onClick={clear}>
+        🗑 Bu balığı depodan sil
+      </button>
       <h3 style={{ marginTop: 16 }}>Son hareketler</h3>
       {hist.length === 0 ? (
         <Empty>Bu ay hareket yok.</Empty>
@@ -151,9 +177,9 @@ function FishSheet({ depot, productId, onClose, onOut }: { depot: string; produc
           {hist.map((m) => {
             const x = moveText(m, depot, s.placeName);
             return (
-              <li key={m.id}>
+              <li key={m.id} className="tap" onClick={() => tapMove(m)}>
                 <div className="grow">
-                  <div>{x.t}</div>
+                  <div>{x.t} <span className="tiny muted">✏️</span></div>
                   <div className="tiny muted">
                     {dayLabel(m.date, s.today)} · {m.by}
                   </div>
@@ -167,6 +193,8 @@ function FishSheet({ depot, productId, onClose, onOut }: { depot: string; produc
           })}
         </ul>
       )}
+      {hist.length > 0 && <p className="tiny muted">Yanlış girilen harekete dokunun: düzeltin ya da silin.</p>}
+      {edit && <MoveEdit m={edit} onClose={() => setEdit(null)} />}
     </Sheet>
   );
 }
