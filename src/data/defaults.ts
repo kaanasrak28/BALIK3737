@@ -6,8 +6,8 @@ const P = (id: string, name: string): Product => ({ id, name, unit: 'kasa' });
 // Kimlikler (id) sabit: ayarlar hiç kaydedilmemiş olsa bile her telefon aynı listeyi görür.
 export const DEFAULT_CONFIG: Config = {
   shops: [
-    { id: 'd1', name: '1. Dükkan' },
-    { id: 'd2', name: '2. Dükkan' },
+    { id: 'd1', name: 'Sanayi', cam: 'tuya' },
+    { id: 'd2', name: 'Cadde' },
   ],
   depots: [{ id: 'p1', name: 'Ana Depo' }],
   products: [
@@ -56,7 +56,10 @@ export function normalizeConfig(doc: Partial<Config> | null | undefined): Config
   const d = doc || {};
   const arr = <T,>(v: T[] | undefined, def: T[]) => (Array.isArray(v) && v.length ? v : def);
   return {
-    shops: arr(d.shops, DEFAULT_CONFIG.shops),
+    shops: arr(d.shops, DEFAULT_CONFIG.shops).map((x) =>
+      // Eski varsayılan adlar: 1. Dükkan → Sanayi (kameralı), 2. Dükkan → Cadde
+      x.name === '1. Dükkan' ? { ...x, name: 'Sanayi', cam: x.cam ?? 'tuya' } : x.name === '2. Dükkan' ? { ...x, name: 'Cadde' } : x,
+    ),
     depots: arr(d.depots, DEFAULT_CONFIG.depots),
     products: arr(d.products, DEFAULT_CONFIG.products),
     expenseCats: arr(d.expenseCats, DEFAULT_CONFIG.expenseCats),

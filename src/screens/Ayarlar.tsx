@@ -1,3 +1,4 @@
+import { resizePhoto } from '../lib/photo';
 import { useState } from 'react';
 import { logout } from '../data/auth';
 import { exportCsv, exportJson, type CsvKind } from '../data/backup';
@@ -220,15 +221,7 @@ function PlaceSearch({ onClose, onPick }: { onClose: () => void; onPick: (r: Geo
 }
 
 /** Seçilen fotoğrafı küçültüp (en fazla 320 px) JPEG olarak döndürür; tüm telefonlarla paylaşıldığı için küçük tutulur. */
-async function smallPhoto(file: File) {
-  const bmp = await createImageBitmap(file);
-  const k = Math.min(1, 320 / Math.max(bmp.width, bmp.height));
-  const c = document.createElement('canvas');
-  c.width = Math.round(bmp.width * k);
-  c.height = Math.round(bmp.height * k);
-  c.getContext('2d')!.drawImage(bmp, 0, 0, c.width, c.height);
-  return c.toDataURL('image/jpeg', 0.72);
-}
+const smallPhoto = (f: File) => resizePhoto(f, 900, 0.7);
 
 function PlaceList({ title, noun, items, onChange, shop }: { title: string; noun: string; items: Place[]; onChange: (p: Place[]) => void; shop?: boolean }) {
   const set = (id: string, patch: Partial<Place>) => onChange(items.map((x) => (x.id === id ? { ...x, ...patch } : x)));

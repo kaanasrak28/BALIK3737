@@ -1036,3 +1036,20 @@ table.data td:first-child {
 .vfchips .chip { flex: none; }
 .vfmap { margin: 0 12px; height: min(62vh, 520px); border-radius: var(--r); overflow: hidden; border: 1px solid var(--line); box-shadow: var(--shadow); background: #dfe3fb; }
 .vfmap iframe { width: 100%; height: 100%; border: 0; display: block; }
+/* Dükkanlar */
+.shophero { margin: 4px 12px 0; }
+.shophero .pic { position: relative; display: block; width: 100%; aspect-ratio: 16 / 9; padding: 0; border: 0; border-radius: 16px; overflow: hidden; background: var(--sea-tint); box-shadow: var(--shadow); cursor: pointer; font: inherit; }
+.shophero .pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.shophero .ph { display: grid; place-items: center; height: 100%; color: var(--sea); font-weight: 700; font-size: 1.1rem; }
+.shophero .name { position: absolute; left: 0; right: 0; bottom: 0; padding: 26px 14px 10px; color: #fff; font-size: 1.5rem; font-weight: 800; text-align: left; background: linear-gradient(transparent, rgba(0, 0, 0, 0.6)); }
+.shophero .pic:not(:has(img)) .name { color: var(--text); background: none; }
+.shophero .chg { position: absolute; top: 8px; right: 8px; background: rgba(0, 0, 0, 0.45); color: #fff; font-size: 0.8rem; padding: 4px 9px; border-radius: 99px; }
+.shophero .cambtn { margin-top: 10px; }
+.dtabs { display: flex; gap: 6px; overflow-x: auto; padding: 10px 12px 2px; scrollbar-width: none; }
+.dtabs button { position: relative; flex: none; min-width: 62px; padding: 7px 8px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); font: inherit; color: var(--text); display: flex; flex-direction: column; align-items: center; cursor: pointer; }
+.dtabs button b { font-size: 0.92rem; }
+.dtabs button span { font-size: 0.75rem; color: var(--muted); }
+.dtabs button.on { background: var(--sea); border-color: var(--sea); color: #fff; }
+.dtabs button.on span { color: #dbe8f0; }
+.dtabs .dot { position: absolute; top: 5px; right: 6px; width: 7px; height: 7px; border-radius: 50%; background: #0b8a1f; }
+.saleday .fld { display: flex; flex-direction: column; gap: 4px; font-weight: 600; }

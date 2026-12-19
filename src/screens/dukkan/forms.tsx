@@ -26,11 +26,11 @@ function ErrorBox({ err }: { err: string | null }) {
 const okNum = (n: number) => Number.isFinite(n) && n >= 0;
 
 // ---------------------------------------------------------------- Satış
-export function SaleForm({ prev, onClose }: { prev: Sale | null; onClose: () => void }) {
+export function SaleForm({ prev, onClose, shop, day }: { prev: Sale | null; onClose: () => void; shop?: string; day?: string }) {
   const s = useShop();
   const me = useMe();
-  const [date, setDate] = useState(prev?.date ?? s.today);
-  const [shopId, setShopId] = useState(prev?.shopId ?? s.me?.shopId ?? s.cfg.shops[0]?.id ?? '');
+  const [date, setDate] = useState(prev?.date ?? day ?? s.today);
+  const [shopId, setShopId] = useState(prev?.shopId ?? shop ?? s.me?.shopId ?? s.cfg.shops[0]?.id ?? '');
   const [cash, setCash] = useState(toInput(prev?.cash));
   const [card, setCard] = useState(toInput(prev?.card));
   const [transfer, setTransfer] = useState(toInput(prev?.transfer));
@@ -106,15 +106,20 @@ export function SaleForm({ prev, onClose }: { prev: Sale | null; onClose: () => 
         <Field label="Nakit">
           <NumInput money value={cash} onChange={setCash} />
         </Field>
-        <Field label="Kredi kartı">
+        <Field label="POS (kart)">
           <NumInput money value={card} onChange={setCard} />
         </Field>
-        <Field label="Havale / EFT">
-          <NumInput money value={transfer} onChange={setTransfer} />
-        </Field>
-        <Field label="Veresiye">
-          <NumInput money value={credit} onChange={setCredit} />
-        </Field>
+        {/* Havale ve veresiye artık kullanılmıyor; eski kayıtlarda tutar varsa düzeltilebilsin diye görünür. */}
+        {parseNum(transfer) ? (
+          <Field label="Havale / EFT (eski)">
+            <NumInput money value={transfer} onChange={setTransfer} />
+          </Field>
+        ) : null}
+        {parseNum(credit) ? (
+          <Field label="Veresiye (eski)">
+            <NumInput money value={credit} onChange={setCredit} />
+          </Field>
+        ) : null}
       </div>
       <div className="card tint row between" style={{ margin: '10px 0 14px' }}>
         <span className="b">Toplam satış</span>

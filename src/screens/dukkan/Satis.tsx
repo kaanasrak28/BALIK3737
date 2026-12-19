@@ -68,7 +68,7 @@ export function Satis() {
                     <div className="small muted">
                       {[
                         x.cash ? `Nakit ${tl(x.cash)}` : '',
-                        x.card ? `Kart ${tl(x.card)}` : '',
+                        x.card ? `POS ${tl(x.card)}` : '',
                         x.transfer ? `Havale ${tl(x.transfer)}` : '',
                         x.credit ? `Veresiye ${tl(x.credit)}` : '',
                       ]

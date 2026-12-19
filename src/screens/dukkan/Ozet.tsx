@@ -21,22 +21,6 @@ export function Ozet({ open }: { open: (f: FormReq) => void }) {
 
   return (
     <div>
-      <div className="shops">
-        {s.cfg.shops.map((x) => (
-          <div key={x.id} className="shopcard">
-            {x.photo ? <img src={x.photo} alt="" /> : <div className="ph">🏪</div>}
-            <div className="b">{x.name}</div>
-            {x.cam ? (
-              <a className="btn small primary" href={camHref(x.cam)} target="_blank" rel="noopener noreferrer">
-                📹 Kamera
-              </a>
-            ) : (
-              <span className="tiny muted">Kamera: Ayarlar'dan eklenir</span>
-            )}
-          </div>
-        ))}
-      </div>
-
       <div className="card">
         <div className="row between">
           <h2>Bugün</h2>
@@ -52,7 +36,7 @@ export function Ozet({ open }: { open: (f: FormReq) => void }) {
           ))}
           {today.wholesale > 0 && <Kv k="Depodan toptan satış" v={tl(today.wholesale)} />}
           <div className="sep" />
-          <Kv k="Nakit / Kart" v={`${tl(today.pay.cash)} / ${tl(today.pay.card)}`} />
+          <Kv k="Nakit / POS" v={`${tl(today.pay.cash)} / ${tl(today.pay.card)}`} />
           {today.pay.transfer > 0 && <Kv k="Havale" v={tl(today.pay.transfer)} />}
           {today.pay.credit > 0 && <Kv k="Veresiye" v={tl(today.pay.credit)} />}
           <Kv k="Mal alımı" v={tl(today.purchases)} />
