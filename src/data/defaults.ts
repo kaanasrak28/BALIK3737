@@ -8,6 +8,7 @@ export const DEFAULT_CONFIG: Config = {
   shops: [
     { id: 'd1', name: 'Sanayi', cam: 'tuya' },
     { id: 'd2', name: 'Cadde' },
+    { id: 'd3', name: 'Pazarlar' },
   ],
   depots: [{ id: 'p1', name: 'Ana Depo' }],
   products: [
@@ -58,7 +59,7 @@ export const DEFAULT_CONFIG: Config = {
     'Hal komisyonu',
     'Diğer',
   ],
-  sources: ['Samsun Hali', 'Ereğli Hali', 'İstanbul Gürpınar Hali', 'Sinop', 'İnebolu', 'Gölcük', 'Diğer'],
+  sources: ['Samsun Hali', 'Ereğli Hali', 'İstanbul Gürpınar Hali', 'Sinop', 'İnebolu', 'Gölcük', 'Köy', 'Diğer'],
 };
 
 /** Buluttaki ayar belgesini eksik alanlara varsayılanları koyarak tamamlar. */
@@ -66,14 +67,16 @@ export function normalizeConfig(doc: Partial<Config> | null | undefined): Config
   const d = doc || {};
   const arr = <T,>(v: T[] | undefined, def: T[]) => (Array.isArray(v) && v.length ? v : def);
   return {
-    shops: arr(d.shops, DEFAULT_CONFIG.shops).map((x) =>
-      // Eski varsayılan adlar: 1. Dükkan → Sanayi (kameralı), 2. Dükkan → Cadde
-      x.name === '1. Dükkan' ? { ...x, name: 'Sanayi', cam: x.cam ?? 'tuya' } : x.name === '2. Dükkan' ? { ...x, name: 'Cadde' } : x,
+    shops: withPazar(
+      arr(d.shops, DEFAULT_CONFIG.shops).map((x) =>
+        // Eski varsayılan adlar: 1. Dükkan → Sanayi (kameralı), 2. Dükkan → Cadde
+        x.name === '1. Dükkan' ? { ...x, name: 'Sanayi', cam: x.cam ?? 'tuya' } : x.name === '2. Dükkan' ? { ...x, name: 'Cadde' } : x,
+      ),
     ),
     depots: arr(d.depots, DEFAULT_CONFIG.depots),
     products: withSok(arr(d.products, DEFAULT_CONFIG.products)),
     expenseCats: ((c) => (c.includes('Personel') ? c : [c[0], 'Personel', ...c.slice(1)]))(arr(d.expenseCats, DEFAULT_CONFIG.expenseCats)),
-    sources: arr(d.sources, DEFAULT_CONFIG.sources),
+    sources: ((c) => (c.includes('Köy') ? c : [...c.filter((x) => x !== 'Diğer'), 'Köy', ...c.filter((x) => x === 'Diğer')]))(arr(d.sources, DEFAULT_CONFIG.sources)),
     ...(d.kanal ? { kanal: d.kanal } : {}),
   };
 }
@@ -92,6 +95,10 @@ const RENAMED: Record<string, [string, string]> = {
  * Kayıtlı ürün listesini günceller: yeni balıklar eklenir, eski varsayılan adlar yenilenir,
  * kalkan adetle sayılır, sıra varsayılan listeye göre olur (sonradan eklenenler en sonda).
  */
+/** Haftalık pazarlar (Kuzeykent, Taşköprü, Germeç, Araç, İhsangazi) tek yer olarak eklenir. */
+function withPazar(shops: Config['shops']) {
+  return shops.some((x) => x.id === 'd3' || x.name === 'Pazarlar') ? shops : [...shops, { id: 'd3', name: 'Pazarlar' }];
+}
 const DROPPED = ['tekir', 'karides', 'kalamar', 'midye'];
 function withSok(ps: Config['products']) {
   const list = ps.map((p) => {

@@ -10,6 +10,7 @@ import { resizePhoto } from '../lib/photo';
 import { fold } from '../lib/text';
 import { MoveEdit, MoveList } from './stok/MoveEdit';
 import { Empty, NumInput, Seg, Stepper } from '../ui/bits';
+import { DayTabs } from '../ui/DayTabs';
 import { toast } from '../ui/toast';
 import { Dukkan } from './dukkan/Dukkan';
 import { ExpenseForm, PaymentForm } from './dukkan/forms';
@@ -19,7 +20,7 @@ import { FishPic } from '../ui/FishPic';
 
 type Sub = 'satis' | 'mal' | 'depo' | 'masraf';
 const ANA = 'ana-depo';
-const DEFAULT_PHOTO: Record<string, string> = { sanayi: 'shops/sanayi.jpg', cadde: 'shops/cadde.jpg' };
+const DEFAULT_PHOTO: Record<string, string> = { sanayi: 'shops/sanayi.jpg', cadde: 'shops/cadde.jpg', pazarlar: 'shops/pazarlar.jpg' };
 const DAYS = 14;
 
 /** Dükkanlar: her dükkanın fotoğrafı, kamerası, günlük satışı (nakit / POS) ve gelen malı. */
@@ -37,7 +38,7 @@ export function Dukkanlar() {
     <div>
       <div className="subtabs">
         <Seg
-          options={[...s.cfg.shops.map((x) => ({ id: x.id, label: x.name })), { id: ANA, label: '📦 Ana depo' }]}
+          options={[...s.cfg.shops.map((x) => ({ id: x.id, label: x.name })), { id: ANA, label: '📦 Depo' }]}
           value={isAna ? ANA : shop.id}
           onChange={setShop}
         />
@@ -109,25 +110,12 @@ function ShopHero({ id }: { id: string }) {
           if (f) void setPhoto(f);
         }}
       />
+      {fold(shop.name) === 'pazarlar' && <p className="small muted" style={{ margin: '8px 4px 0' }}>Kuzeykent, Taşköprü, Germeç, Araç, İhsangazi pazarları</p>}
       {shop.cam && (
         <a className="btn primary block cambtn" href={camHref(shop.cam)} target="_blank" rel="noopener noreferrer">
           📹 Kamerayı aç
         </a>
       )}
-    </div>
-  );
-}
-
-function DayTabs({ days, value, onChange, today, mark }: { days: string[]; value: string; onChange: (d: string) => void; today: string; mark?: (d: string) => boolean }) {
-  return (
-    <div className="dtabs">
-      {days.map((d) => (
-        <button key={d} type="button" className={d === value ? 'on' : ''} onClick={() => onChange(d)}>
-          <b>{dayShort(d, today)}</b>
-          <span>{shortDate(d)}</span>
-          {mark?.(d) && <i className="dot" />}
-        </button>
-      ))}
     </div>
   );
 }
@@ -284,7 +272,7 @@ function GelenMal({ shopId }: { shopId: string }) {
         })}
       </div>
       <p className="tiny muted" style={{ margin: '8px 16px 0' }}>Yanlış girilen malı düzeltmek ya da silmek için balığa dokunun.</p>
-      {add && <AlimForm to={shopId} onClose={() => setAdd(false)} />}
+      {add && <AlimForm to={shopId} date={day} onClose={() => setAdd(false)} />}
       {pickList && (
         <MoveList
           moves={pickList}
@@ -320,13 +308,11 @@ function Masraflar({ shopId }: { shopId: string }) {
   const kindName = (k: string) => PAY_KINDS.find((x) => x.id === k)?.label ?? k;
   return (
     <div>
-      <div className="bigbtns" style={{ marginTop: 10 }}>
-        <button className="btn primary big" onClick={() => setForm({ k: 'exp', prev: null })}>
-          <span className="e">🧾</span> Masraf ekle
+      <div style={{ margin: '10px 12px 0' }}>
+        <button className="btn primary block big" onClick={() => setForm({ k: 'exp', prev: null })}>
+          🧾 Masraf ekle
         </button>
-        <button className="btn big" onClick={() => setForm({ k: 'exp', prev: null, cat: 'Personel' })}>
-          <span className="e">👷</span> Personel ödemesi
-        </button>
+        <div className="tiny muted" style={{ margin: '4px 4px 0' }}>Personel ödemesi için kategoriden “Personel”i seçin.</div>
       </div>
       <DayTabs days={days} value={day} onChange={setDay} today={s.today} mark={(d) => total(d) > 0} />
       <div className="card" style={{ paddingTop: 6, paddingBottom: 6 }}>
@@ -392,9 +378,8 @@ function SayimDay({ shopId, day, cur, counts }: { shopId: string; day: string; c
         m.set(x.productId, round3((m.get(x.productId) ?? 0) + x.qty));
     return m;
   }, [s.moves, shopId, day, prev]);
-  const [vals, setVals] = useState<Record<string, string>>(() =>
-    Object.fromEntries(Object.entries(cur?.items ?? {}).map(([k, v]) => [k, toInput(v)])),
-  );
+  // Elle değiştirilen sayılar. Değiştirilmeyen: kayıtlı sayım, yoksa önceki + gelen (sabah gelen depoya kendiliğinden eklenir).
+  const [vals, setVals] = useState<Record<string, string>>({});
   const [extra, setExtra] = useState<string[]>([]);
   const [pick, setPick] = useState(false);
   const ids = [
@@ -410,14 +395,14 @@ function SayimDay({ shopId, day, cur, counts }: { shopId: string; day: string; c
     .map((id) => {
       const once = prev?.items[id] ?? 0;
       const g = gelen.get(id) ?? 0;
-      const v = vals[id] ?? '';
+      const v = vals[id] ?? (cur ? (cur.items[id] != null ? toInput(cur.items[id]) : '') : toInput(round3(once + g)));
       const kalan = v.trim() ? parseNum(v) : NaN;
       return { id, p: prodOf(id), once, g, v, kalan, satilan: Number.isFinite(kalan) ? round3(once + g - kalan) : NaN };
     })
     .sort((a, b) => s.cfg.products.findIndex((p) => p.id === a.id) - s.cfg.products.findIndex((p) => p.id === b.id));
   const items: Record<string, number> = {};
   for (const r of rows) if (Number.isFinite(r.kalan) && r.kalan >= 0) items[r.id] = round3(r.kalan);
-  const changed = JSON.stringify(items) !== JSON.stringify(cur?.items ?? {});
+  const changed = !cur || JSON.stringify(items) !== JSON.stringify(cur.items);
   const bad = rows.some((r) => r.v.trim() && !(r.kalan >= 0));
   const sold = (u: string) => sum(rows.filter((r) => Number.isFinite(r.satilan) && r.satilan > 0 && (r.p.unit === 'adet') === (u === 'adet')), (r) => r.satilan);
   const soldText = [sold('kasa') > 0 ? `${num(sold('kasa'))} kasa` : '', sold('adet') > 0 ? `${num(sold('adet'))} adet` : ''].filter(Boolean).join(' + ');
@@ -443,8 +428,7 @@ function SayimDay({ shopId, day, cur, counts }: { shopId: string; day: string; c
         {soldText && <span className="total-pill">Satılan ≈ {soldText}</span>}
       </div>
       <p className="tiny muted" style={{ margin: '4px 0 8px' }}>
-        Akşam kapatırken soğuk hava deposunda kalan kasaları sayıp yazın. Satılan = önceki sayım + gelen − kalan.
-        {prev ? ` Önceki sayım: ${longDate(prev.date)}.` : ' Önceki sayım yok.'}
+        Sabah gelen mal depoya kendiliğinden eklenir. Akşam kalanı sayıp düzeltin, “Kaydet”e basın; satılan kendiliğinden hesaplanır.
       </p>
       {rows.length === 0 && <Empty>Bu gün için gelen mal ya da önceki sayım yok. Aşağıdan balık ekleyin.</Empty>}
       <ul className="list cntlist">
@@ -454,13 +438,13 @@ function SayimDay({ shopId, day, cur, counts }: { shopId: string; day: string; c
             <div className="grow">
               <b>{r.p.name}</b>
               <div className="tiny muted">
-                Önceki {num(r.once)} · Gelen {num(r.g)} · Olmalı <b>{num(round3(r.once + r.g))}</b>
+                {r.once > 0 ? `Dünden ${num(r.once)} + ` : ''}Gelen {num(r.g)}
               </div>
               <div className="row" style={{ gap: 8, marginTop: 6, alignItems: 'center' }}>
-                <span className="tiny muted">Kalan:</span>
+                <span className="tiny muted">Depoda:</span>
                 <Stepper value={r.v} onChange={(v) => setVals((x) => ({ ...x, [r.id]: v }))} />
               </div>
-              {Number.isFinite(r.satilan) && (
+              {Number.isFinite(r.satilan) && r.satilan !== 0 && (
                 <div className={`small${r.satilan < 0 ? ' warn-ink' : ''}`} style={{ marginTop: 4 }}>
                   {r.satilan < 0 ? `Fazla çıktı: ${num(-r.satilan)} ${r.p.unit} (giriş eksik olabilir)` : `Satılan: ${num(r.satilan)} ${r.p.unit}`}
                 </div>
@@ -491,7 +475,7 @@ function SayimDay({ shopId, day, cur, counts }: { shopId: string; day: string; c
         </button>
       )}
       <button className="btn primary block" style={{ marginTop: 10 }} disabled={!changed} onClick={save}>
-        {cur ? (changed ? 'Değişikliği kaydet' : '✓ Kaydedildi') : 'Sayımı kaydet'}
+        {cur ? (changed ? 'Değişikliği kaydet' : '✓ Kaydedildi') : 'Akşam sayımını kaydet'}
       </button>
       {cur && <div className="tiny muted" style={{ marginTop: 6 }}>Giren: {cur.updatedBy ?? cur.by}</div>}
     </div>

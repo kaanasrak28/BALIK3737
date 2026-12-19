@@ -21,10 +21,10 @@ function slug(name: string, taken: Set<string>) {
 }
 
 /** Balık alımı: balığa dokun → kaç kasa ve fiyat sorulur → seçilen balık yeşil olur. */
-export function AlimForm({ onClose, to: toInit }: { onClose: () => void; to?: string }) {
+export function AlimForm({ onClose, to: toInit, date: date0 }: { onClose: () => void; to?: string; date?: string }) {
   const s = useShop();
   const me = s.me ?? { id: s.uid, name: 'Bilinmeyen' };
-  const [date, setDate] = useState(s.today);
+  const [date, setDate] = useState(date0 ?? s.today);
   const [source, setSource] = useLocalState<string>('son-hal', '');
   const places = [...s.cfg.depots, ...s.cfg.shops];
   const [to, setTo] = useState(toInit && places.some((p) => p.id === toInit) ? toInit : (places[0]?.id ?? ''));

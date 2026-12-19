@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { saveConfig } from '../data/ops';
 import { useShopData } from '../data/shop';
 import { longDate } from '../lib/dates';
+import { fold } from '../lib/text';
 import { FishPic } from '../ui/FishPic';
 import { toast } from '../ui/toast';
 
@@ -24,16 +25,17 @@ export function WhatsApp() {
     () => [...new Set(s.moves.filter((m) => m.date === s.today && (m.type === 'alim' || m.type === 'sevk')).map((m) => m.productId))],
     [s.moves, s.today],
   );
-  const [picked, setPicked] = useState<string[] | null>(null);
-  const sel = picked ?? todays;
+  // Sekmeye her girişte boş başlar; istenirse bugün gelenler tek dokunuşla seçilir
+  const [sel, setPicked] = useState<string[]>([]);
   const products = s.cfg.products.filter((p) => !p.hidden);
   const toggle = (id: string) => setPicked(sel.includes(id) ? sel.filter((x) => x !== id) : [...sel, id]);
   const names = products.filter((p) => sel.includes(p.id)).map((p) => p.name);
-  const shops = s.cfg.shops.map((x) => x.name).join(' ve ');
+  const shops = s.cfg.shops.filter((x) => fold(x.name) !== 'pazarlar').map((x) => x.name).join(' ve ');
+  const pazar = s.cfg.shops.some((x) => fold(x.name) === 'pazarlar');
   const auto =
     `🐟 Günaydın! Bugün (${longDate(s.today)}) taze balıklarımız geldi:\n` +
     (names.length ? names.map((n) => `• ${n}`).join('\n') : '• …') +
-    `\n\n📍 ${shops} şubelerimizde sizi bekliyoruz. Kanalımızı takip edin, her gün ne geldiyse buradan duyuruyoruz!`;
+    `\n\n📍 ${shops} şubelerimizde${pazar ? ' ve haftalık pazarlarda' : ''} sizi bekliyoruz. Kanalımızı takip edin, her gün ne geldiyse buradan duyuruyoruz!`;
   const [text, setText] = useState<string | null>(null);
   const msg = text ?? auto;
 
@@ -86,8 +88,13 @@ export function WhatsApp() {
       <div className="card">
         <h2 style={{ margin: '0 0 4px' }}>🐟 Bugünün duyurusu</h2>
         <p className="small muted" style={{ margin: '0 0 10px' }}>
-          Bugün Balık alımı'na girilen balıklar kendiliğinden işaretlenir. Duyuruya yalnızca balıkların adı yazılır; kasa ve fiyat yazılmaz. Eklemek ya da çıkarmak için balığa dokunun.
+          Duyuruya koymak istediğin balıklara dokun. Yalnızca adları yazılır; kasa ve fiyat yazılmaz.
         </p>
+        {todays.length > 0 && (
+          <button className="btn small" style={{ marginBottom: 8 }} onClick={() => { setPicked(todays); setText(null); }}>
+            ✓ Bugün gelenleri seç ({todays.length})
+          </button>
+        )}
         <div className="fishchips fishpick">
           {products.map((p) => (
             <button key={p.id} type="button" className={sel.includes(p.id) ? 'on' : ''} onClick={() => { toggle(p.id); setText(null); }}>
