@@ -36,20 +36,6 @@ export function Ozet({ open }: { open: (f: FormReq) => void }) {
           </div>
         ))}
       </div>
-      <div className="quick">
-        <button className="btn" onClick={() => open({ kind: 'sale' })}>
-          <IconCash /> Satış gir
-        </button>
-        <button className="btn" onClick={() => open({ kind: 'expense' })}>
-          <IconReceipt /> Masraf gir
-        </button>
-        <button className="btn" onClick={() => open({ kind: 'alim' })}>
-          <IconBox /> Balık alımı
-        </button>
-        <button className="btn" onClick={() => open({ kind: 'payment' })}>
-          <IconPeople /> Personel ödemesi
-        </button>
-      </div>
 
       <div className="card">
         <div className="row between">

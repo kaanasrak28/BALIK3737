@@ -9,18 +9,22 @@ import { Deniz } from './screens/Deniz';
 import { Dukkan } from './screens/dukkan/Dukkan';
 import { Login } from './screens/Login';
 import { ProfileSetup } from './screens/ProfileSetup';
+import { Giris } from './screens/Giris';
 import { Stok } from './screens/stok/Stok';
+import { Tekneler } from './screens/Tekneler';
 import { Toasts } from './ui/bits';
-import { IconBox, IconSettings, IconStore, IconWave } from './ui/Icons';
+import { IconSettings } from './ui/Icons';
 import { toast } from './ui/toast';
 
-type Tab = 'deniz' | 'stok' | 'dukkan' | 'ayarlar';
-const TABS: { id: Tab; label: string; title: string; Icon: typeof IconWave }[] = [
-  { id: 'deniz', label: 'Deniz', title: 'Denizde hava', Icon: IconWave },
-  { id: 'stok', label: 'Stok', title: 'Depo ve stok', Icon: IconBox },
-  { id: 'dukkan', label: 'Dükkan', title: 'Dükkan', Icon: IconStore },
-  { id: 'ayarlar', label: 'Ayarlar', title: 'Ayarlar', Icon: IconSettings },
+type Tab = 'deniz' | 'tekneler' | 'giris' | 'stok' | 'rapor' | 'ayarlar';
+const TABS: { id: Tab; label: string; title: string; ic: string }[] = [
+  { id: 'deniz', label: 'Deniz', title: 'Denizde hava', ic: '🌊' },
+  { id: 'tekneler', label: 'Tekneler', title: 'Tekneler', ic: '🚢' },
+  { id: 'giris', label: 'Giriş', title: 'Kayıt gir', ic: '➕' },
+  { id: 'stok', label: 'Stok', title: 'Depo ve stok', ic: '📦' },
+  { id: 'rapor', label: 'Rapor', title: 'Dükkan raporu', ic: '📊' },
 ];
+const AYARLAR = { id: 'ayarlar' as Tab, label: 'Ayarlar', title: 'Ayarlar', ic: '⚙️' };
 
 export default function App() {
   const a = useAuth();
@@ -79,13 +83,23 @@ function Shell() {
   const [tab, setTab] = useLocalState<Tab>('sekme', 'deniz');
   const updateReady = useUpdateReady();
   const needProfile = !s.meLoading && !s.me && !s.denied;
-  const current = TABS.find((t) => t.id === tab) ?? TABS[0];
+  const current = tab === 'ayarlar' ? AYARLAR : (TABS.find((t) => t.id === tab) ?? TABS[0]);
 
   return (
     <div className="app">
       <header className="topbar">
+        {current.id === 'ayarlar' ? (
+          <button className="hbtn" aria-label="Geri" onClick={() => setTab('deniz')}>
+            ‹
+          </button>
+        ) : null}
         <h1>{current.title}</h1>
         <StatusPill />
+        {current.id !== 'ayarlar' && (
+          <button className="hbtn" aria-label="Ayarlar" onClick={() => setTab('ayarlar')}>
+            <IconSettings />
+          </button>
+        )}
       </header>
       {updateReady && (
         <div className="banner">
@@ -105,13 +119,15 @@ function Shell() {
       )}
       <main>
         {current.id === 'deniz' && <Deniz />}
+        {current.id === 'tekneler' && <Tekneler />}
+        {current.id === 'giris' && <Giris />}
         {current.id === 'stok' && <Stok />}
-        {current.id === 'dukkan' && <Dukkan />}
+        {current.id === 'rapor' && <Dukkan />}
         {current.id === 'ayarlar' && <Ayarlar />}
       </main>
       <nav className="tabbar">
         <div className="inner">
-          {TABS.map(({ id, label, Icon }) => (
+          {TABS.map(({ id, label, ic }) => (
             <button
               key={id}
               className={id === current.id ? 'on' : ''}
@@ -121,7 +137,9 @@ function Shell() {
                 window.scrollTo(0, 0);
               }}
             >
-              <Icon />
+              <span className="ic" aria-hidden>
+                {ic}
+              </span>
               {label}
             </button>
           ))}

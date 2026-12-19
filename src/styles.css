@@ -998,3 +998,37 @@ table.data td:first-child {
 .shopcard img, .shopcard .ph { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; border-radius: 10px; background: var(--sea-tint); display: grid; place-items: center; font-size: 2rem; }
 .thumb { width: 46px; height: 46px; border-radius: 10px; overflow: hidden; background: var(--sea-tint); display: grid; place-items: center; cursor: pointer; flex: none; }
 .thumb img { width: 100%; height: 100%; object-fit: cover; }
+
+/* ---------- Yeni görünüm: MGM haritası, liman tablosu, alt menü ---------- */
+.topbar { gap: 8px; }
+.topbar h1 { flex: 1; }
+.hbtn { flex: none; width: 40px; height: 40px; border-radius: 12px; border: 0; background: rgba(255, 255, 255, 0.14); color: #fff; font-size: 1.6rem; line-height: 1; display: grid; place-items: center; cursor: pointer; }
+.hbtn svg { width: 22px; height: 22px; }
+.tabbar button .ic { font-size: 1.55rem; line-height: 1.15; filter: saturate(1.1); }
+.tabbar button { opacity: 0.75; }
+.tabbar button.on { opacity: 1; }
+.mgmmap { display: block; position: relative; margin: 8px 12px 0; border-radius: var(--r); overflow: hidden; box-shadow: var(--shadow); border: 1px solid var(--line); background: #dfe3fb; }
+.mgmmap img { display: block; width: 100%; height: auto; min-height: 120px; }
+.mgmmap .mapdate { top: 4px; }
+.ptable-h, .ptable-r { display: flex; align-items: center; gap: 6px; padding: 8px 14px; }
+.ptable-h { font-size: 0.78rem; color: var(--muted); border-bottom: 1px solid var(--line-2); }
+.ptable-r { width: 100%; border: 0; border-bottom: 1px solid var(--line-2); background: none; text-align: left; font: inherit; color: var(--text); cursor: pointer; }
+.ptable-r:last-child { border-bottom: 0; }
+.ptable-r b { display: block; font-size: 1.02rem; }
+.ptable-r small { color: var(--muted); font-size: 0.78rem; }
+.dcol { width: 46px; flex: none; text-align: center; }
+.bft { display: inline-grid; place-items: center; min-width: 36px; height: 34px; border-radius: 9px; font-weight: 800; font-size: 1.05rem; background: var(--line-2); color: var(--muted); }
+.bft.good { background: #0b8a1f; color: #fff; }
+.bft.warn { background: var(--warn); color: #3d2a00; }
+.bft.bad { background: #c9302f; color: #fff; }
+.seacard h2 { margin-bottom: 6px; }
+.seacard.flat { padding: 10px 0 0; }
+.seacard dl { display: grid; grid-template-columns: 64px 1fr; gap: 6px 10px; margin: 0; font-size: 0.92rem; }
+.seacard dt { color: var(--muted); }
+.seacard dd { margin: 0; }
+.entrygrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px; }
+.entry { background: var(--card); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); padding: 16px 12px; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left; font: inherit; color: var(--text); cursor: pointer; min-height: 118px; }
+.entry .ic { font-size: 1.9rem; line-height: 1; margin-bottom: 4px; }
+.entry b { font-size: 1.06rem; }
+.entry small { color: var(--muted); font-size: 0.8rem; }
+.entry:active { background: var(--sea-tint); }

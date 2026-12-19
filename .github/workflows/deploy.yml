@@ -1,9 +1,12 @@
-# main dalına her gönderimde uygulamayı derleyip GitHub Pages'te yayınlar.
+# main dalına her gönderimde ve 3 saatte bir (MGM bülteni yenilensin diye)
+# uygulamayı derleyip GitHub Pages'te yayınlar.
 name: Yayinla
 on:
   push:
     branches: [main]
   workflow_dispatch:
+  schedule:
+    - cron: '23 */3 * * *'
 permissions:
   contents: read
   pages: write
@@ -22,6 +25,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+      - run: node scripts/fetch-mgm.mjs dist/mgm.json
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
