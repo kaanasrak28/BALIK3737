@@ -57,7 +57,8 @@ export function HavaScreen() {
     };
   }, []);
   const today = todayStr();
-  const days = (data?.days ?? []).filter((d) => d.date >= today).slice(0, 3);
+  // Aynı tarih iki kez gelebilir (gece yarısı MGM yenilenmeden): ilkini al
+  const days = (data?.days ?? []).filter((d, i, a) => d.date >= today && a.findIndex((y) => y.date === d.date) === i).slice(0, 3);
 
   return (
     <div>

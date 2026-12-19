@@ -34,7 +34,8 @@ try {
     headers: { Origin: 'https://www.mgm.gov.tr', 'User-Agent': 'Mozilla/5.0 (balikci-defteri)' },
   });
   const g = (await r.json())[0];
-  const days = [0, 1, 2, 3, 4]
+  // Gun0 = bugün. Gece yarısından sonra MGM yenilenene kadar Gun0 ile Gun1 aynı tarihi taşır: tekrarı at
+  const days = [0, 1, 2, 3, 4, 5]
     .map((n) => ({
       date: (g[`tarihGun${n}`] || '').slice(0, 10),
       hadise: g[`hadiseGun${n}`],
@@ -45,7 +46,7 @@ try {
       nemMin: g[`enDusukNemGun${n}`],
       nemMax: g[`enYuksekNemGun${n}`],
     }))
-    .filter((x) => x.date);
+    .filter((x, i, a) => x.date && a.findIndex((y) => y.date === x.date) === i);
   if (!days.length) throw new Error('günlük tahmin boş');
   writeFileSync(havaOut, JSON.stringify({ fetchedAt: Date.now(), yer: 'Kastamonu', days }));
   console.log('Kastamonu tahmini yazıldı →', havaOut, days[0].date);
