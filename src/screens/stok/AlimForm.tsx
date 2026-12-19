@@ -189,7 +189,7 @@ export function AlimForm({ onClose, file, to: toInit }: { onClose: () => void; f
 
       <Group label="Balıklar">
         <div className="fishchips fishpick">
-          {quick.slice(0, 12).map((p) => (
+          {quick.map((p) => (
             <button key={p.id} type="button" onClick={() => addFish(p.name)} aria-label={`+ ${p.name}`}>
               <FishPic p={p} />
               <span>{p.name}</span>

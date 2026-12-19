@@ -11,6 +11,7 @@ const LOOKS: Record<string, Look> = {
   cinekop: { back: '#5d8aa0', belly: '#eef2f3' },
   sardalya: { back: '#3b6f8f', belly: '#e8edf1', spots: true, long: 1.15 },
   mezgit: { back: '#8b8f7e', belly: '#f1efe7' },
+  sarikanat: { back: '#4a7890', belly: '#ece9d8' },
   kalkan: { back: '#7b6a4f', belly: '#d9cfb8', flat: true, spots: true },
   barbunya: { back: '#d0564a', belly: '#f6dad3' },
   tekir: { back: '#d97a4a', belly: '#f6e1d1', stripes: true },
