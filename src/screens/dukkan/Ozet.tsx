@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useMonthData } from '../../data/month';
+import { toast } from '../../ui/toast';
 import { camHref } from '../../lib/camera';
 import { dailySales, summarize } from '../../data/reports';
 import { useShop } from '../../data/shop';
@@ -82,6 +83,7 @@ function MonthCard() {
           <IconChevron />
         </button>
       </div>
+      <ExcelBtn ym={ym} />
       {md.loading && !sum && <Empty>Yükleniyor…</Empty>}
       {md.error && <div className="small neg">Yüklenemedi: {md.error}</div>}
       {sum && (
@@ -197,5 +199,27 @@ function Activity() {
         ))}
       </ul>
     </div>
+  );
+}
+
+/** Seçili ayın raporunu Excel dosyası olarak indirir / paylaşır. */
+export function ExcelBtn({ ym, label }: { ym: string; label?: string }) {
+  const s = useShop();
+  const [busy, setBusy] = useState(false);
+  const run = async () => {
+    setBusy(true);
+    try {
+      const { excelReport } = await import('../../data/excel');
+      await excelReport(s, ym);
+    } catch (e) {
+      toast(`Excel hazırlanamadı: ${e instanceof Error ? e.message : e}`, 'err');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <button className="btn block excelbtn" style={{ margin: '8px 0' }} disabled={busy} onClick={run}>
+      {busy ? 'Hazırlanıyor…' : (label ?? `📗 ${monthName(ym)} Excel raporu`)}
+    </button>
   );
 }

@@ -2,6 +2,8 @@ import { resizePhoto } from '../lib/photo';
 import { useState } from 'react';
 import { logout } from '../data/auth';
 import { exportCsv, exportJson, type CsvKind } from '../data/backup';
+import { ExcelBtn } from './dukkan/Ozet';
+import { addMonths, monthKey, monthName } from '../lib/dates';
 import { saveConfig } from '../data/ops';
 import { useShop } from '../data/shop';
 import { projectId, store } from '../data/store';
@@ -422,6 +424,9 @@ function BackupCard() {
       <p className="small muted" style={{ marginTop: 0 }}>
         Tüm kayıtları telefona indirir. CSV dosyaları Excel'de açılır.
       </p>
+      <ExcelBtn ym={monthKey(s.today)} label={`📗 Bu ayın Excel raporu (${monthName(monthKey(s.today))})`} />
+      <ExcelBtn ym={addMonths(monthKey(s.today), -1)} label={`📗 Geçen ayın Excel raporu (${monthName(addMonths(monthKey(s.today), -1))})`} />
+      <p className="tiny muted" style={{ margin: '2px 0 10px' }}>Daha eski aylar: Dükkanlar → Rapor → ayı seçip Excel düğmesi.</p>
       <div className="btns">
         <button className="btn" disabled={busy} onClick={() => run(exportJson)}>
           <IconDownload /> Tam yedek
