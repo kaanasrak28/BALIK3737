@@ -1067,3 +1067,8 @@ table.data td:first-child {
 .people button b { font-size: 1.05rem; }
 .people button.on { border-color: var(--sea); background: var(--sea-tint); }
 .people .av { width: 58px; height: 58px; border-radius: 50%; color: #fff; font-size: 1.7rem; font-weight: 800; display: grid; place-items: center; }
+.fishpick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.fishpick button { display: flex; flex-direction: column; align-items: stretch; padding: 0 0 6px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); overflow: hidden; font: inherit; color: var(--text); cursor: pointer; }
+.fishpick button .fishpic { display: block; width: 100%; aspect-ratio: 3 / 2; object-fit: cover; }
+.fishpick button span { font-weight: 700; font-size: 0.85rem; padding: 4px 4px 0; line-height: 1.15; }
+.fishpick button:active { background: var(--sea-tint); }

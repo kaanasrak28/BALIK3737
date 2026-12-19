@@ -1,3 +1,4 @@
+import { FishPic } from '../../ui/FishPic';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { addMoves, saveConfig, type MoveInput } from '../../data/ops';
 import { useShop } from '../../data/shop';
@@ -187,10 +188,11 @@ export function AlimForm({ onClose, file, to: toInit }: { onClose: () => void; f
       )}
 
       <Group label="Balıklar">
-        <div className="chips fishchips">
+        <div className="fishchips fishpick">
           {quick.slice(0, 12).map((p) => (
-            <button key={p.id} type="button" onClick={() => addFish(p.name)}>
-              + {p.name}
+            <button key={p.id} type="button" onClick={() => addFish(p.name)} aria-label={`+ ${p.name}`}>
+              <FishPic p={p} />
+              <span>{p.name}</span>
             </button>
           ))}
         </div>
