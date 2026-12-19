@@ -9,6 +9,7 @@ import { num, parseNum, round3, sum, tl } from '../../lib/format';
 import { Empty, Group, PendingTag, Seg, Stepper } from '../../ui/bits';
 import { Sheet } from '../../ui/Sheet';
 import { toast } from '../../ui/toast';
+import { FishPic } from '../../ui/FishPic';
 import { AlimForm } from './AlimForm';
 import { CikisForm } from './CikisForm';
 
@@ -33,7 +34,12 @@ export function Stok() {
         .sort((a, b) => a.name.localeCompare(b.name, 'tr')),
     [s, depot],
   );
-  const totalKasa = sum(items.filter((x) => x.qty > 0), (x) => x.qty);
+  const totalKasa = sum(items.filter((x) => x.qty > 0 && x.unit === 'kasa'), (x) => x.qty);
+  const totalAdet = sum(items.filter((x) => x.qty > 0 && x.unit === 'adet'), (x) => x.qty);
+  // Bugün depoya giren ve çıkan
+  const todayIn = sum(s.moves.filter((m) => m.date === s.today && m.to === depot && (m.type === 'alim' || m.type === 'transfer')), (m) => m.qty);
+  const todayOut = sum(s.moves.filter((m) => m.date === s.today && m.from === depot && m.type !== 'sayim'), (m) => m.qty);
+  const prodOf = (id: string) => s.cfg.products.find((p) => p.id === id) ?? { id, name: s.productName(id), unit: 'kasa' as const };
 
   const groups = useMemo(() => {
     const buys = (month.data?.moves ?? [])
@@ -77,7 +83,9 @@ export function Stok() {
       <div className="card">
         <div className="row between">
           <h2 style={{ margin: 0 }}>Depoda ne var?</h2>
-          {totalKasa > 0 && <span className="total-pill">{num(totalKasa)} kasa</span>}
+          {(totalKasa > 0 || totalAdet > 0) && (
+            <span className="total-pill">{[totalKasa > 0 ? `${num(totalKasa)} kasa` : '', totalAdet > 0 ? `${num(totalAdet)} adet` : ''].filter(Boolean).join(' + ')}</span>
+          )}
         </div>
         {s.cfg.depots.length > 1 && (
           <div style={{ marginTop: 8 }}>
@@ -87,23 +95,29 @@ export function Stok() {
         {items.length === 0 ? (
           <Empty>Depo boş. Gelen balığı “Balık ekle” ile girin.</Empty>
         ) : (
-          <ul className="list fishlist">
+          <div className="fishgrid stockgrid">
             {items.map((x) => (
-              <li key={x.id} className="tap" onClick={() => setFish(x.productId)}>
-                <span className="grow fname">{x.name}</span>
-                <span className={`kasa${x.qty < 0 ? ' neg' : ''}`}>
-                  {num(x.qty)}
-                  <small>{x.unit}</small>
-                </span>
-              </li>
+              <button key={x.id} type="button" className={`fishtile${x.qty < 0 ? ' neg' : x.qty <= 2 && x.unit === 'kasa' ? ' low' : ''}`} onClick={() => setFish(x.productId)}>
+                <FishPic p={prodOf(x.productId)} />
+                <div className="nm">{x.name}</div>
+                <div className="qt">
+                  {num(x.qty)} <small>{x.unit}</small>
+                </div>
+                {x.qty < 0 ? <div className="fr warn-ink">Sayım gerekli</div> : x.qty <= 2 && x.unit === 'kasa' ? <div className="fr warn-ink">Azaldı</div> : null}
+              </button>
             ))}
-          </ul>
+          </div>
         )}
+        <div className="row between small muted" style={{ marginTop: 10 }}>
+          <span>Bugün giren: <b>{num(todayIn)}</b></span>
+          <span>Bugün çıkan: <b>{num(todayOut)}</b></span>
+        </div>
         {items.length > 0 && (
           <button className="btn block" style={{ marginTop: 10 }} onClick={() => setForm({ kind: 'cikis' })}>
             ➖ Depodan çıkış (dükkana / satış)
           </button>
         )}
+        <p className="tiny muted" style={{ margin: '8px 0 0' }}>Balığa dokunun: sayım düzeltme ve geçmiş. 2 ve altı “Azaldı” diye işaretlenir.</p>
       </div>
 
       <div className="section-title row between">
@@ -143,8 +157,14 @@ export function Stok() {
                   </div>
                 </div>
                 <div style={{ textAlign: 'right' }}>
-                  <div className="amt">{num(m.qty)} kasa</div>
-                  {m.price ? <div className="tiny muted num">{tl(m.price)}/kasa</div> : null}
+                  <div className="amt">
+                    {num(m.qty)} {s.unitOf(m.productId)}
+                  </div>
+                  {m.price ? (
+                    <div className="tiny muted num">
+                      {tl(m.price)}/{s.unitOf(m.productId)}
+                    </div>
+                  ) : null}
                 </div>
               </li>
             ))}

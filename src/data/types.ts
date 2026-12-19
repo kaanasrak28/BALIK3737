@@ -11,6 +11,8 @@ export type Config = {
   products: Product[];
   expenseCats: string[];
   sources: string[];
+  /** WhatsApp kanalının bağlantısı (whatsapp.com/channel/...) */
+  kanal?: string;
 };
 
 export type Profile = { id: string; name: string; shopId?: string; email?: string };

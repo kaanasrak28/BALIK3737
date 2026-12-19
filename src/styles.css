@@ -1072,3 +1072,24 @@ table.data td:first-child {
 .fishpick button .fishpic { display: block; width: 100%; aspect-ratio: 3 / 2; object-fit: cover; }
 .fishpick button span { font-weight: 700; font-size: 0.85rem; padding: 4px 4px 0; line-height: 1.15; }
 .fishpick button:active { background: var(--sea-tint); }
+button.fishtile { padding: 0 0 10px; font: inherit; color: var(--text); cursor: pointer; display: block; width: 100%; }
+.stockgrid { margin: 10px 0 0; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+.fishtile.low { border-color: var(--warn); }
+.fishtile.neg { border-color: #c9302f; }
+.fishtile.neg .qt { color: #c9302f; }
+.btn.wa { background: #1fa855; border-color: #1fa855; color: #fff; }
+.kanal textarea { font: inherit; padding: 10px; border-radius: 12px; border: 1px solid var(--line); }
+a.btn.big { text-decoration: none; display: flex; align-items: center; justify-content: center; }
+.havacard { padding: 16px; }
+.havacard.first { background: linear-gradient(135deg, #0d5a7a, #2a86ad); color: #fff; border: 0; }
+.havacard.first .muted { color: #d6e8f1; }
+.hc-top { display: flex; justify-content: space-between; align-items: flex-start; }
+.hc-day { font-size: 1.3rem; font-weight: 800; }
+.hc-ic { font-size: 3rem; line-height: 1; }
+.hc-mid { display: flex; align-items: baseline; gap: 8px; margin: 6px 0; flex-wrap: wrap; }
+.hc-max { font-size: 2.6rem; font-weight: 800; line-height: 1; }
+.hc-min { font-size: 1.3rem; opacity: 0.75; }
+.hc-txt { font-size: 1.1rem; font-weight: 600; margin-left: auto; }
+.hc-bot { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; opacity: 0.9; }
+.tabbar button { min-width: 0; }
+.tabbar button .ic { font-size: 1.4rem; }

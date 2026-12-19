@@ -26,3 +26,29 @@ try {
   // Bülten alınamazsa uygulama yine çalışır (MGM harita resimleri doğrudan gösterilir).
   console.warn('MGM bülteni alınamadı:', e.message);
 }
+
+// Kastamonu (Merkez) günlük tahmini: MGM'nin il/ilçe tahmin servisi. → dist/hava.json
+const havaOut = out.replace(/mgm\.json$/, 'hava.json');
+try {
+  const r = await fetch('https://servis.mgm.gov.tr/web/tahminler/gunluk?istno=93701', {
+    headers: { Origin: 'https://www.mgm.gov.tr', 'User-Agent': 'Mozilla/5.0 (balikci-defteri)' },
+  });
+  const g = (await r.json())[0];
+  const days = [0, 1, 2, 3, 4]
+    .map((n) => ({
+      date: (g[`tarihGun${n}`] || '').slice(0, 10),
+      hadise: g[`hadiseGun${n}`],
+      max: g[`enYuksekGun${n}`],
+      min: g[`enDusukGun${n}`],
+      ruzgar: g[`ruzgarHizGun${n}`],
+      yon: g[`ruzgarYonGun${n}`],
+      nemMin: g[`enDusukNemGun${n}`],
+      nemMax: g[`enYuksekNemGun${n}`],
+    }))
+    .filter((x) => x.date);
+  if (!days.length) throw new Error('günlük tahmin boş');
+  writeFileSync(havaOut, JSON.stringify({ fetchedAt: Date.now(), yer: 'Kastamonu', days }));
+  console.log('Kastamonu tahmini yazıldı →', havaOut, days[0].date);
+} catch (e) {
+  console.warn('Kastamonu tahmini alınamadı:', e.message);
+}

@@ -49,6 +49,8 @@ export function AlimForm({ onClose, file, to: toInit }: { onClose: () => void; f
       .map((x) => x.p);
   }, [s.moves, s.cfg.products]);
 
+  // Balığın birimi (kalkan adet, diğerleri kasa)
+  const unitFor = (name: string) => s.cfg.products.find((p) => fold(p.name) === fold(name))?.unit ?? 'kasa';
   const edit = (k: number, patch: Partial<Row>) => setRows((rs) => rs.map((r) => (r.k === k ? { ...r, ...patch, check: false } : r)));
   const addFish = (name: string) =>
     setRows((rs) => {
@@ -117,7 +119,7 @@ export function AlimForm({ onClose, file, to: toInit }: { onClose: () => void; f
     if (!used.length) return setErr('En az bir balık girin.');
     for (const r of used) {
       if (!r.name.trim()) return setErr('Balığın adını yazın.');
-      if (!(parseNum(r.qty) > 0)) return setErr(`${r.name}: kaç kasa olduğunu yazın.`);
+      if (!(parseNum(r.qty) > 0)) return setErr(`${r.name}: kaç ${unitFor(r.name)} olduğunu yazın.`);
       const p = parseNum(r.price);
       if (!Number.isFinite(p) || p < 0) return setErr(`${r.name}: fiyatı kontrol edin.`);
     }
@@ -216,11 +218,11 @@ export function AlimForm({ onClose, file, to: toInit }: { onClose: () => void; f
           </div>
           <div className="nums">
             <div>
-              <div className="tiny muted">Kaç kasa?</div>
+              <div className="tiny muted">Kaç {unitFor(r.name)}?</div>
               <Stepper value={r.qty} onChange={(v) => edit(r.k, { qty: v })} />
             </div>
             <div className="grow">
-              <div className="tiny muted">Kasa fiyatı (₺)</div>
+              <div className="tiny muted">{unitFor(r.name) === 'adet' ? 'Tane' : 'Kasa'} fiyatı (₺)</div>
               <NumInput money value={r.price} onChange={(v) => edit(r.k, { price: v })} />
             </div>
           </div>

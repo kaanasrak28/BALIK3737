@@ -57,6 +57,19 @@ function matchFish(words: string[], cands: Cand[]): Hit | null {
   return best;
 }
 
+/** El yazısı için gevşek eşleşme: ilk harf aynı ve harflerin yarıdan fazlası tutuyorsa (kontrol istenir). */
+function looseFish(words: string[], cands: Cand[]): Hit | null {
+  let best: { c: Cand; r: number } | null = null;
+  for (const w of words)
+    for (const c of cands) {
+      const t = c.first;
+      if (w.length < 4 || t.length < 4 || w[0] !== t[0]) continue;
+      const r = lev(w, t) / Math.max(w.length, t.length);
+      if (r <= 0.6 && (!best || r < best.r || (r === best.r && c.product && !best.c.product))) best = { c, r };
+    }
+  return best ? { c: best.c, score: 0 } : null;
+}
+
 /** Satırdaki sayılar. OCR'ın sık karıştırdığı O→0, l/I→1 düzeltilir; tarih ve saatler atlanır. */
 function numbersOf(line: string) {
   let s = line.replace(DATE_RE_G, ' ').replace(TIME_RE_G, ' ');
@@ -110,12 +123,24 @@ export function parseReceipt(text: string, products: Product[], sources: string[
     if (dm && !date) date = isoDate(dm, today);
     const f = fold(line);
     if (SKIP.test(f)) continue;
-    const words = (f.replace(/rn/g, 'm').match(/[a-z]+/g) ?? []).filter((w) => w.length >= 3 && !STOP.has(w));
-    const nums = numbersOf(line);
+    // Boy aralığı (ör. "4-6") balığın adına aittir, kasa ya da fiyat değildir
+    const size = line.match(/(?:^|\s)(\d)\s?-\s?(\d)(?=\s|$)/);
+    const lineNoSize = size ? line.replace(size[0], ' ') : line;
+    // Harflerin arasına karışan rakamlar: 5→s, 0→o, 1→l
+    const fl = fold(lineNoSize).replace(/rn/g, 'm').replace(/([a-z])[5]|[5]([a-z])/g, (m) => m.replace('5', 's')).replace(/([a-z])0|0([a-z])/g, (m) => m.replace('0', 'o')).replace(/([a-z])1|1([a-z])/g, (m) => m.replace('1', 'l'));
+    const words = (fl.match(/[a-z]+/g) ?? []).filter((w) => w.length >= 3 && !STOP.has(w));
+    // Harfe yapışık rakam (ör. "HPom5") kelimenin parçasıdır, sayı değildir
+    const nums = numbersOf(lineNoSize.replace(/([A-Za-zÇĞİÖŞÜçğıöşü])\d+(?![\d.,]*\s*(kasa|ks|adet))/g, '$1'));
     if (!nums.length) continue;
-    const hit = matchFish(words, cands);
+    const hit = matchFish(words, cands) ?? looseFish(words, cands);
     if (!hit && (nums.length < 2 || !words.length)) continue;
-    const name = hit ? hit.c.name : titleCase(words.slice(0, 2).join(' '));
+    let name = hit ? hit.c.name : titleCase(words.slice(0, 2).join(' '));
+    if (hit && size) {
+      // "Levrek 4-6" gibi boylu ürün varsa onu seç
+      const want = fold(`${hit.c.first} ${size[1]}-${size[2]}`);
+      const sized = products.find((p) => fold(p.name).replace(/\s+/g, ' ') === want);
+      if (sized) name = sized.name;
+    }
 
     let qty: number | null;
     let rest: number[];

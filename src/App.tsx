@@ -10,15 +10,17 @@ import { Dukkanlar } from './screens/Dukkanlar';
 import { Login } from './screens/Login';
 import { ProfileSetup } from './screens/ProfileSetup';
 import { Giris } from './screens/Giris';
+import { HavaScreen } from './screens/Hava';
 import { Stok } from './screens/stok/Stok';
 import { Tekneler } from './screens/Tekneler';
 import { Toasts } from './ui/bits';
 import { IconSettings } from './ui/Icons';
 import { toast } from './ui/toast';
 
-type Tab = 'deniz' | 'tekneler' | 'giris' | 'stok' | 'dukkan' | 'ayarlar';
+type Tab = 'deniz' | 'hava' | 'tekneler' | 'giris' | 'stok' | 'dukkan' | 'ayarlar';
 const TABS: { id: Tab; label: string; title: string; ic: string }[] = [
   { id: 'deniz', label: 'Deniz', title: 'Denizde hava', ic: '🌊' },
+  { id: 'hava', label: 'Hava', title: 'Kastamonu hava', ic: '🌤️' },
   { id: 'tekneler', label: 'Tekneler', title: 'Tekneler', ic: '🚢' },
   { id: 'giris', label: 'Giriş', title: 'Kayıt gir', ic: '➕' },
   { id: 'stok', label: 'Stok', title: 'Depo ve stok', ic: '📦' },
@@ -119,6 +121,7 @@ function Shell() {
       )}
       <main>
         {current.id === 'deniz' && <Deniz />}
+        {current.id === 'hava' && <HavaScreen />}
         {current.id === 'tekneler' && <Tekneler />}
         {current.id === 'giris' && <Giris />}
         {current.id === 'stok' && <Stok />}

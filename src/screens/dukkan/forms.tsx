@@ -166,11 +166,11 @@ export function SaleForm({ prev, onClose, shop, day }: { prev: Sale | null; onCl
 }
 
 // ---------------------------------------------------------------- Masraf
-export function ExpenseForm({ prev, onClose }: { prev: Expense | null; onClose: () => void }) {
+export function ExpenseForm({ prev, onClose, shop, day }: { prev: Expense | null; onClose: () => void; shop?: string; day?: string }) {
   const s = useShop();
   const me = useMe();
-  const [date, setDate] = useState(prev?.date ?? s.today);
-  const [shopId, setShopId] = useState(prev?.shopId ?? s.me?.shopId ?? GENEL);
+  const [date, setDate] = useState(prev?.date ?? day ?? s.today);
+  const [shopId, setShopId] = useState(prev?.shopId ?? shop ?? s.me?.shopId ?? GENEL);
   const [cat, setCat] = useState(prev?.cat ?? s.cfg.expenseCats[0] ?? 'Diğer');
   const [amount, setAmount] = useState(toInput(prev?.amount));
   const [note, setNote] = useState(prev?.note ?? '');
@@ -234,13 +234,13 @@ export function ExpenseForm({ prev, onClose }: { prev: Expense | null; onClose: 
 }
 
 // ---------------------------------------------------------------- Personel ödemesi
-export function PaymentForm({ prev, empId, onClose }: { prev: Payment | null; empId?: string; onClose: () => void }) {
+export function PaymentForm({ prev, empId, onClose, day }: { prev: Payment | null; empId?: string; onClose: () => void; day?: string }) {
   const s = useShop();
   const me = useMe();
   const emps = s.employees.filter((e) => e.active || e.id === (prev?.empId ?? empId));
   const [emp, setEmp] = useState(prev?.empId ?? empId ?? emps[0]?.id ?? '');
   const [kind, setKind] = useState<PayKind>(prev?.kind ?? 'maas');
-  const [date, setDate] = useState(prev?.date ?? s.today);
+  const [date, setDate] = useState(prev?.date ?? day ?? s.today);
   const [amount, setAmount] = useState(toInput(prev?.amount));
   const [note, setNote] = useState(prev?.note ?? '');
   const [err, setErr] = useState<string | null>(null);

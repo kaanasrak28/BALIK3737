@@ -34,8 +34,14 @@ function lookOf(p: Product): Look {
   return { back: `hsl(${h} 35% 40%)`, belly: `hsl(${h} 30% 92%)` };
 }
 
+// Ailenin gönderdiği balık fotoğrafları (public/fish/<id>.jpg)
+const PHOTOS = new Set(
+  'hamsi hamsi-sok mezgit mezgit-ince kolyoz istavrit azman-istavrit palamut cinekop sarikanat lufer torik sardalya kalkan barbunya barbun-ince uskumru levrek levrek-46 kaya-levregi cipura cipura-46 somon norvec-somonu alabalik kefal tirsi zargana'.split(' '),
+);
+
 export function FishPic({ p }: { p: Product }) {
   if (p.photo) return <img className="fishpic" src={p.photo} alt={p.name} />;
+  if (PHOTOS.has(p.id)) return <img className="fishpic" src={`fish/${p.id}.jpg`} alt={p.name} loading="lazy" />;
   const l = lookOf(p);
   const frozen = /sok|don/.test(fold(p.name));
   return (
