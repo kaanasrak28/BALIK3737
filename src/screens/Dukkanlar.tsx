@@ -7,6 +7,8 @@ import { addDays, dayShort, longDate, monthKey, monthName, shortDate } from '../
 import { num, parseNum, round2, round3, sum, tl, toInput } from '../lib/format';
 import { useLocalState } from '../lib/local';
 import { resizePhoto } from '../lib/photo';
+import { fold } from '../lib/text';
+import { MoveEdit, MoveList } from './stok/MoveEdit';
 import { Empty, NumInput, Seg, Stepper } from '../ui/bits';
 import { toast } from '../ui/toast';
 import { Dukkan } from './dukkan/Dukkan';
@@ -17,6 +19,7 @@ import { FishPic } from '../ui/FishPic';
 
 type Sub = 'satis' | 'mal' | 'depo' | 'masraf';
 const ANA = 'ana-depo';
+const DEFAULT_PHOTO: Record<string, string> = { sanayi: 'shops/sanayi.jpg', cadde: 'shops/cadde.jpg' };
 const DAYS = 14;
 
 /** Dükkanlar: her dükkanın fotoğrafı, kamerası, günlük satışı (nakit / POS) ve gelen malı. */
@@ -77,6 +80,8 @@ function ShopHero({ id }: { id: string }) {
   const s = useShop();
   const shop = s.cfg.shops.find((x) => x.id === id)!;
   const file = useRef<HTMLInputElement>(null);
+  // Fotoğraf konmadıysa ailenin gönderdiği dükkan fotoğrafı
+  const photo = shop.photo ?? DEFAULT_PHOTO[fold(shop.name)];
   const setPhoto = async (f: File) => {
     try {
       const photo = await resizePhoto(f, 900, 0.7);
@@ -89,9 +94,9 @@ function ShopHero({ id }: { id: string }) {
   return (
     <div className="shophero">
       <button type="button" className="pic" onClick={() => file.current?.click()} aria-label="Dükkan fotoğrafını değiştir">
-        {shop.photo ? <img src={shop.photo} alt={shop.name} /> : <span className="ph">📷 Dükkan fotoğrafı koy</span>}
+        {photo ? <img src={photo} alt={shop.name} /> : <span className="ph">📷 Dükkan fotoğrafı koy</span>}
         <span className="name">{shop.name}</span>
-        {shop.photo && <span className="chg">📷 Değiştir</span>}
+        {photo && <span className="chg">📷 Değiştir</span>}
       </button>
       <input
         ref={file}
@@ -234,8 +239,8 @@ function GelenMal({ shopId }: { shopId: string }) {
   const days = useMemo(() => Array.from({ length: DAYS }, (_, i) => addDays(s.today, -i)), [s.today]);
   const [day, setDay] = useState(s.today);
   const [add, setAdd] = useState(false);
-  const [photoFor, setPhotoFor] = useState<string | null>(null);
-  const file = useRef<HTMLInputElement>(null);
+  const [pickList, setPickList] = useState<Move[] | null>(null);
+  const [edit, setEdit] = useState<Move | null>(null);
   const mine = s.moves.filter((m) => m.to === shopId && (m.type === 'sevk' || m.type === 'alim'));
   const of = (d: string) => mine.filter((m) => m.date === d);
   const list = of(day);
@@ -246,17 +251,6 @@ function GelenMal({ shopId }: { shopId: string }) {
     return [...m.entries()].map(([pid, xs]) => ({ pid, xs, qty: round2(sum(xs, (x) => x.qty)) })).sort((a, b) => b.qty - a.qty);
   }, [list]);
   const from = (m: Move) => (m.type === 'sevk' ? s.placeName(m.from) : (m.source ?? 'Hal'));
-  const setPhoto = async (f: File) => {
-    if (!photoFor) return;
-    try {
-      const photo = await resizePhoto(f, 240, 0.65);
-      saveConfig({ ...s.cfg, products: s.cfg.products.map((p) => (p.id === photoFor ? { ...p, photo } : p)) });
-      toast('Balık fotoğrafı kaydedildi');
-    } catch {
-      toast('Fotoğraf okunamadı');
-    }
-    setPhotoFor(null);
-  };
   return (
     <div>
       <div style={{ margin: '10px 12px 0' }}>
@@ -274,19 +268,9 @@ function GelenMal({ shopId }: { shopId: string }) {
         {tiles.map((t) => {
           const p = s.cfg.products.find((x) => x.id === t.pid) ?? { id: t.pid, name: s.productName(t.pid), unit: 'kasa' as const };
           return (
-            <div key={t.pid} className="fishtile">
+            <button key={t.pid} type="button" className="fishtile" onClick={() => (t.xs.length === 1 ? setEdit(t.xs[0]) : setPickList(t.xs))}>
               <FishPic p={p} />
-              <button
-                type="button"
-                className="setpic"
-                aria-label={`${p.name} fotoğrafı koy`}
-                onClick={() => {
-                  setPhotoFor(p.id);
-                  file.current?.click();
-                }}
-              >
-                📷
-              </button>
+              <span className="editmark">✏️</span>
               <div className="nm">{p.name}</div>
               <div className="qt">
                 {String(t.qty).replace('.', ',')} <small>{s.unitOf(t.pid)}</small>
@@ -295,26 +279,23 @@ function GelenMal({ shopId }: { shopId: string }) {
                 {[...new Set(t.xs.map(from))].join(', ')}
                 {t.xs.some((x) => x.price) ? ` · ${tl(t.xs.find((x) => x.price)!.price!)}/${s.unitOf(t.pid)}` : ''}
               </div>
-            </div>
+            </button>
           );
         })}
       </div>
-      <input
-        ref={file}
-        type="file"
-        accept="image/*"
-        hidden
-        onChange={(e) => {
-          const f = e.target.files?.[0];
-          e.target.value = '';
-          if (f) void setPhoto(f);
-          else setPhotoFor(null);
-        }}
-      />
-      <p className="tiny muted" style={{ margin: '8px 16px 0' }}>
-        "Mal ekle" ile girilen ve depodan bu dükkana çıkan mallar burada görünür. Balığın resmini değiştirmek için 📷'ya dokunun.
-      </p>
+      <p className="tiny muted" style={{ margin: '8px 16px 0' }}>Yanlış girilen malı düzeltmek ya da silmek için balığa dokunun.</p>
       {add && <AlimForm to={shopId} onClose={() => setAdd(false)} />}
+      {pickList && (
+        <MoveList
+          moves={pickList}
+          onClose={() => setPickList(null)}
+          onPick={(m) => {
+            setPickList(null);
+            setEdit(m);
+          }}
+        />
+      )}
+      {edit && <MoveEdit m={edit} onClose={() => setEdit(null)} />}
     </div>
   );
 }

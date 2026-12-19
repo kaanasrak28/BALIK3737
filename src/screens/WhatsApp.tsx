@@ -33,7 +33,7 @@ export function WhatsApp() {
   const auto =
     `🐟 Günaydın! Bugün (${longDate(s.today)}) taze balıklarımız geldi:\n` +
     (names.length ? names.map((n) => `• ${n}`).join('\n') : '• …') +
-    `\n\n📍 ${shops} dükkanlarımızda sizi bekliyoruz. Kanalımızı takip edin, her gün ne geldiyse buradan duyuruyoruz!`;
+    `\n\n📍 ${shops} şubelerimizde sizi bekliyoruz. Kanalımızı takip edin, her gün ne geldiyse buradan duyuruyoruz!`;
   const [text, setText] = useState<string | null>(null);
   const msg = text ?? auto;
 

@@ -1120,3 +1120,12 @@ a.btn.big { text-decoration: none; display: flex; align-items: center; justify-c
 .buylist li .fishpic { width: 54px; height: 36px; object-fit: cover; border-radius: 8px; flex: none; margin-top: 2px; }
 .cntlist li .fishpic { width: 72px; height: 48px; object-fit: cover; border-radius: 8px; flex: none; margin-top: 2px; }
 .cntlist li { padding: 10px 0; }
+
+/* düzenlenebilir kare ve kaydırarak silme */
+.fishtile .editmark { position: absolute; top: 6px; right: 6px; background: rgba(255,255,255,.9); border-radius: 50%; width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; font-size: .9rem; box-shadow: 0 1px 3px rgba(0,0,0,.2); }
+button.fishtile { position: relative; }
+.list li.swipe { position: relative; padding: 0; overflow: hidden; display: block; }
+.swipe-bg { position: absolute; inset: 0; background: #f6d5d3; color: #a12320; display: flex; justify-content: space-between; align-items: center; padding: 0 16px; font-weight: 800; }
+.swipe-bg.go { background: #c9302f; color: #fff; }
+.swipe-fg { background: var(--card, #fff); display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; touch-action: pan-y; cursor: pointer; }
+.buylist .swipe-fg .fishpic { width: 54px; height: 36px; object-fit: cover; border-radius: 8px; flex: none; margin-top: 2px; }

@@ -81,6 +81,16 @@ export function addMoves(me: Who, list: MoveInput[], depotIds: Set<string>) {
   if (ops.length) store.commit(ops);
 }
 
+/** Girilmiş bir hareketi düzeltir: eski etkisi geri alınır, yenisi uygulanır. */
+export function updateMove(me: Who, prev: Move, next: MoveInput, depotIds: Set<string>) {
+  const undo = stockEffects(prev, depotIds).map(([d, q]) => [d, -q] as [string, number]);
+  const redo = stockEffects(next, depotIds);
+  const ops: Op[] = [{ t: 'set', col: 'moves', id: prev.id, data: { ...clean(next), ...meta(me, prev) } }];
+  if (prev.productId === next.productId) ops.push(...stockOps(next.productId, [...undo, ...redo], 1));
+  else ops.push(...stockOps(prev.productId, undo, 1), ...stockOps(next.productId, redo, 1));
+  store.commit(ops);
+}
+
 export function deleteMove(m: Move, depotIds: Set<string>) {
   store.commit([{ t: 'del', col: 'moves', id: m.id }, ...stockOps(m.productId, stockEffects(m, depotIds), -1)]);
 }

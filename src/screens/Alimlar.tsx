@@ -7,9 +7,9 @@ import { addMonths, dayLabel, monthKey, monthName, shortDate } from '../lib/date
 import { num, sum, tl } from '../lib/format';
 import { Empty, PendingTag } from '../ui/bits';
 import { FishPic } from '../ui/FishPic';
-import { Sheet } from '../ui/Sheet';
 import { toast } from '../ui/toast';
 import { AlimForm } from './stok/AlimForm';
+import { MoveEdit, SwipeRow } from './stok/MoveEdit';
 
 /** Balık alımı sekmesi: yeni alım gir; gün gün hangi balık nereden geldi, nereye kondu. */
 export function Alimlar() {
@@ -78,6 +78,7 @@ export function Alimlar() {
           )}
         </div>
       )}
+      {groups.length > 0 && <p className="tiny muted" style={{ margin: '0 16px 6px' }}>Düzeltmek için balığa dokunun. Silmek için sağa kaydırın.</p>}
       {groups.map((g) => (
         <div className="card" key={g.date}>
           <div className="dayhead">
@@ -93,12 +94,21 @@ export function Alimlar() {
           </div>
           <ul className="list buylist">
             {g.items.map((m) => (
-              <li key={m.id} className="tap" onClick={() => setBuy(m)}>
+              <SwipeRow
+                key={m.id}
+                onTap={() => setBuy(m)}
+                onDelete={() => {
+                  if (confirm(`${s.productName(m.productId)} (${num(m.qty)} ${s.unitOf(m.productId)}) silinsin mi?`)) {
+                    deleteMove(m, s.depotIds);
+                    toast('Silindi');
+                  }
+                }}
+              >
                 <FishPic p={prodOf(m.productId)} />
                 <div className="grow">
                   <div className="b">{s.productName(m.productId)}</div>
                   <div className="tiny muted">
-                    📍 {m.source ?? 'Nereden alındığı yazılmamış'} → {s.placeName(m.to)}
+                    📍 {m.source ?? 'Nereden: yazılmamış'} → {s.placeName(m.to)}
                   </div>
                   <div className="tiny muted">
                     {m.by} <PendingTag show={m._pending} />
@@ -114,68 +124,15 @@ export function Alimlar() {
                     </div>
                   ) : null}
                 </div>
-              </li>
+              </SwipeRow>
             ))}
           </ul>
         </div>
       ))}
       <div style={{ height: 12 }} />
       {add && <AlimForm onClose={() => setAdd(false)} />}
-      {buy && <BuyDetail m={buy} onClose={() => setBuy(null)} />}
+      {buy && <MoveEdit m={buy} onClose={() => setBuy(null)} />}
     </div>
   );
 }
 
-function BuyDetail({ m, onClose }: { m: Move; onClose: () => void }) {
-  const s = useShopData();
-  return (
-    <Sheet
-      title="Alım"
-      onClose={onClose}
-      footer={
-        <button
-          className="btn danger"
-          onClick={() => {
-            if (confirm('Bu alım silinsin mi? Depodaki kasa sayısı da geri alınır.')) {
-              deleteMove(m, s.depotIds);
-              toast('Alım silindi');
-              onClose();
-            }
-          }}
-        >
-          Alımı sil
-        </button>
-      }
-    >
-      <div className="kv">
-        <span>Balık</span>
-        <span className="v">{s.productName(m.productId)}</span>
-        <span>Miktar</span>
-        <span className="v">
-          {num(m.qty)} {s.unitOf(m.productId)}
-        </span>
-        {m.price ? (
-          <>
-            <span>Birim fiyat</span>
-            <span className="v">{tl(m.price)}</span>
-          </>
-        ) : null}
-        {m.total ? (
-          <>
-            <span>Tutar</span>
-            <span className="v">{tl(m.total)}</span>
-          </>
-        ) : null}
-        <span>Nereden</span>
-        <span className="v">{m.source ?? '—'}</span>
-        <span>Nereye</span>
-        <span className="v">{s.placeName(m.to)}</span>
-        <span>Tarih</span>
-        <span className="v">{dayLabel(m.date, s.today)}</span>
-        <span>Giren</span>
-        <span className="v">{m.by}</span>
-      </div>
-      <p className="small muted">Yanlış girildiyse silip yeniden girin.</p>
-    </Sheet>
-  );
-}

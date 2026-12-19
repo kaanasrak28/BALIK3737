@@ -40,10 +40,6 @@ export const DEFAULT_CONFIG: Config = {
     P('kefal', 'Kefal'),
     P('tirsi', 'Tirsi'),
     P('zargana', 'Zargana'),
-    P('tekir', 'Tekir'),
-    P('karides', 'Karides'),
-    P('kalamar', 'Kalamar'),
-    P('midye', 'Midye'),
   ],
   expenseCats: [
     'Kira',
@@ -96,11 +92,14 @@ const RENAMED: Record<string, [string, string]> = {
  * Kayıtlı ürün listesini günceller: yeni balıklar eklenir, eski varsayılan adlar yenilenir,
  * kalkan adetle sayılır, sıra varsayılan listeye göre olur (sonradan eklenenler en sonda).
  */
+const DROPPED = ['tekir', 'karides', 'kalamar', 'midye'];
 function withSok(ps: Config['products']) {
   const list = ps.map((p) => {
     const r = RENAMED[p.id];
     let q = r && p.name === r[0] ? { ...p, name: r[1] } : p;
     if (q.id === 'kalkan' && q.unit === 'kasa') q = { ...q, unit: 'adet' };
+    // Satılmayan çeşitler listeden kaldırıldı (eski kayıtlarda adı görünmeye devam eder)
+    if (DROPPED.includes(q.id)) q = { ...q, hidden: true };
     return q;
   });
   for (const d of DEFAULT_CONFIG.products) if (!list.some((p) => p.id === d.id)) list.push(d);
