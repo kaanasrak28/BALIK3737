@@ -16,12 +16,16 @@ export function MoveEdit({ m, onClose }: { m: Move; onClose: () => void }) {
   const p = s.product(m.productId) ?? { id: m.productId, name: s.productName(m.productId), unit: 'kasa' as const };
   const u = s.unitOf(m.productId);
   const isAlim = m.type === 'alim';
+  const isToptan = m.type === 'toptan';
+  // Dükkana / başka depoya giden malda gittiği yer değiştirilebilir
+  const dests = m.type === 'sevk' ? s.cfg.shops : m.type === 'transfer' ? s.cfg.depots.filter((d) => d.id !== m.from) : [];
   const [productId, setProductId] = useState(m.productId);
   const [qty, setQty] = useState(toInput(m.qty));
   const [price, setPrice] = useState(toInput(m.price));
   const [date, setDate] = useState(m.date);
   const [source, setSource] = useState(m.source ?? '');
   const [to, setTo] = useState(m.to ?? '');
+  const [money, setMoney] = useState(toInput(m.total));
   const places = [...s.cfg.depots, ...s.cfg.shops];
   const q = parseNum(qty);
   const pr = parseNum(price);
@@ -39,6 +43,10 @@ export function MoveEdit({ m, onClose }: { m: Move; onClose: () => void }) {
         next.price = round2(pr);
         next.total = round2(pr * q);
       }
+    } else if (isToptan) {
+      const t = parseNum(money);
+      if (!Number.isFinite(t) || t < 0) return toast('Tutarı kontrol edin', 'err');
+      if (t > 0) next.total = round2(t);
     } else if (m.total) next.total = m.total;
     updateMove(me, m, next, s.depotIds);
     toast('Düzeltildi');
@@ -71,7 +79,7 @@ export function MoveEdit({ m, onClose }: { m: Move; onClose: () => void }) {
         <div>
           <b>{s.productName(productId)}</b>
           <div className="tiny muted">
-            {m.type === 'sevk' ? `${s.placeName(m.from)} → ${s.placeName(m.to)}` : 'Alım'} · {m.by}
+            {kindText(m, s.placeName)} · {m.by}
           </div>
         </div>
       </div>
@@ -99,6 +107,22 @@ export function MoveEdit({ m, onClose }: { m: Move; onClose: () => void }) {
           )}
         </Group>
       )}
+      {isToptan && (
+        <Group label="Alınan para (₺)">
+          <NumInput money value={money} onChange={setMoney} />
+        </Group>
+      )}
+      {dests.length > 0 && (
+        <Group label="Nereye gitti?">
+          <div className="chips">
+            {dests.map((x) => (
+              <button key={x.id} type="button" className={x.id === to ? 'on' : ''} onClick={() => setTo(x.id)}>
+                {x.name}
+              </button>
+            ))}
+          </div>
+        </Group>
+      )}
       <DateField value={date} onChange={setDate} />
       {isAlim && (
         <>
@@ -119,6 +143,23 @@ export function MoveEdit({ m, onClose }: { m: Move; onClose: () => void }) {
       <p className="tiny muted">Girildiği gün: {dayLabel(m.date, s.today)}</p>
     </Sheet>
   );
+}
+
+/** Hareketin türü ve yeri: "Alım · Samsun Hali", "Ana Depo → Cadde", "Bozuldu (fire)" */
+function kindText(m: Move, place: (id?: string) => string) {
+  switch (m.type) {
+    case 'alim':
+      return `Alım${m.source ? ` · ${m.source}` : ''}`;
+    case 'sevk':
+    case 'transfer':
+      return `${place(m.from)} → ${place(m.to)}`;
+    case 'fire':
+      return `Bozuldu (fire) · ${place(m.from)}`;
+    case 'toptan':
+      return `Toptan satış · ${place(m.from)}`;
+    case 'sayim':
+      return 'Sayım düzeltmesi';
+  }
 }
 
 /** Aynı gün aynı balık birden çok girildiyse: hangisini düzelteceğini seç. */

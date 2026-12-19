@@ -6,7 +6,9 @@ export type Summary = {
   wholesale: number;
   revenue: number;
   purchases: number;
+  /** Personel dışındaki masraflar */
   expenses: number;
+  /** Personel (masraftaki "Personel" türü + eski ödeme kayıtları) */
   staff: number;
   profit: number;
   pay: { cash: number; card: number; transfer: number; credit: number };
@@ -36,8 +38,10 @@ export function summarize(
     (x) => x.total || 0,
   );
   const purchases = sum(buys, (x) => x.total || 0);
-  const expenses = sum(e, (x) => x.amount);
-  const staff = sum(p, (x) => x.amount);
+  // Personel: masraflarda "Personel" türüyle girilenler + eski personel ödemesi kayıtları
+  const isStaff = (x: Expense) => x.cat === 'Personel';
+  const expenses = sum(e.filter((x) => !isStaff(x)), (x) => x.amount);
+  const staff = sum(p, (x) => x.amount) + sum(e.filter(isStaff), (x) => x.amount);
   const revenue = sales + wholesale;
   return {
     sales,

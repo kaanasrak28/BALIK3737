@@ -1,5 +1,6 @@
 import { addDays, monthEnd, monthName, weekday } from '../lib/dates';
 import { sum } from '../lib/format';
+import { saveFile } from './backup';
 import { summarize } from './reports';
 import type { ShopData } from './shop';
 import { store, type Cond } from './store';
@@ -52,9 +53,9 @@ export async function excelReport(s: ShopData, ym: string) {
     ...(sm.wholesale > 0 ? [[t('Toptan satış'), n(sm.wholesale)]] : []),
     [t('Balık alımı'), n(-sm.purchases)],
     [t('Masraflar'), n(-sm.expenses)],
-    ...(sm.staff > 0 ? [[t('Personel (eski kayıtlar)'), n(-sm.staff)]] : []),
+    ...(sm.staff > 0 ? [[t('Personel'), n(-sm.staff)]] : []),
     [b(t('Tahmini kâr')), { ...b(n(sm.profit))!, color: sm.profit >= 0 ? '#0b7a2a' : '#c0392b' }],
-    [t('Tahmini kâr = satış − balık alımı − masraf. Depoda kalan mal hesaba katılmaz.')],
+    [t('Tahmini kâr = satış − balık alımı − masraf − personel. Depoda kalan mal hesaba katılmaz.')],
     [],
     [h('Yer'), h('Nakit'), h('POS'), h('Satış'), h('Masraf'), h('Gelen mal (kasa)'), h('Alım tutarı')],
     ...shops.map((x) => {
@@ -154,28 +155,6 @@ export async function excelReport(s: ShopData, ym: string) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const blob: Blob = await writeExcelFile(sheets as any, { fontFamily: 'Calibri', fontSize: 11 } as any).toBlob();
   const name = `Balikcim-rapor-${ym}.xlsx`;
-  await saveFile(blob, name);
+  await saveFile(new Blob([blob], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), name);
 }
 
-/** Telefonda paylaş menüsü (Dosyalar'a kaydet, WhatsApp…), olmazsa doğrudan indirme. */
-async function saveFile(blob: Blob, name: string) {
-  const file = new File([blob], name, { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-  const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
-  if (nav.canShare?.({ files: [file] }) && /Android|iPhone|iPad/i.test(navigator.userAgent)) {
-    try {
-      await nav.share({ files: [file], title: name });
-      return;
-    } catch (e) {
-      if ((e as Error)?.name === 'AbortError') return;
-    }
-  }
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(file);
-  a.download = name;
-  document.body.appendChild(a);
-  a.click();
-  setTimeout(() => {
-    URL.revokeObjectURL(a.href);
-    a.remove();
-  }, 4000);
-}

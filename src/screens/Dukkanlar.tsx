@@ -6,7 +6,7 @@ import { camHref } from '../lib/camera';
 import { addDays, dayShort, longDate, monthKey, monthName, shortDate } from '../lib/dates';
 import { num, parseNum, round2, round3, sum, tl, toInput } from '../lib/format';
 import { useLocalState } from '../lib/local';
-import { resizePhoto } from '../lib/photo';
+import { shopPhoto } from '../lib/photo';
 import { fold } from '../lib/text';
 import { MoveEdit, MoveList } from './stok/MoveEdit';
 import { Empty, NumInput, Seg, Stepper } from '../ui/bits';
@@ -107,9 +107,8 @@ function ShopHero({ id }: { id: string }) {
   const photo = shop.photo ?? DEFAULT_PHOTO[kuzey ? 'pazarlar' : fold(shop.name)];
   const setPhoto = async (f: File) => {
     try {
-      const photo = await resizePhoto(f, 900, 0.7);
-      saveConfig({ ...s.cfg, shops: s.cfg.shops.map((x) => (x.id === id ? { ...x, photo } : x)) });
-      toast('Fotoğraf kaydedildi');
+      const photo = await shopPhoto(f);
+      if (saveConfig({ ...s.cfg, shops: s.cfg.shops.map((x) => (x.id === id ? { ...x, photo } : x)) })) toast('Fotoğraf kaydedildi');
     } catch {
       toast('Fotoğraf okunamadı');
     }
@@ -156,7 +155,8 @@ function Satislar({ shopId }: { shopId: string }) {
   return (
     <div>
       <DayTabs value={day} onChange={setDay} mark={(d) => of(d).length > 0} />
-      <SaleDay key={`${shopId}-${day}`} shopId={shopId} day={day} list={of(day)} />
+      {/* Kayıt sonradan gelirse (yavaş internet, başka telefon) form da onunla yenilenir */}
+      <SaleDay key={`${shopId}-${day}-${of(day)[0]?.id ?? ''}-${of(day)[0]?.updatedAt ?? ''}`} shopId={shopId} day={day} list={of(day)} />
       <div className="card" style={{ paddingTop: 4, paddingBottom: 4 }}>
         <div className="row between small muted" style={{ padding: '8px 0' }}>
           <span>Son günler</span>
@@ -200,6 +200,7 @@ function SaleDay({ shopId, day, list }: { shopId: string; day: string; list: Sal
     if (bad) return toast('Tutarı kontrol edin. Örnek: 12500');
     if (!prev && !(total > 0)) return toast('Nakit ya da POS tutarı girin');
     if (prev && !(total > 0)) {
+      if (!confirm(`${longDate(day)} satışı (${tl(sum(list, (x) => x.total))}) silinsin mi?`)) return;
       for (const x of list) removeDoc('sales', x.id);
       setCash('');
       setCard('');
@@ -297,7 +298,9 @@ function GelenMal({ shopId }: { shopId: string }) {
           );
         })}
       </div>
-      <p className="tiny muted" style={{ margin: '8px 16px 0' }}>Yanlış girilen malı düzeltmek ya da silmek için balığa dokunun.</p>
+      <p className="tiny muted" style={{ margin: '8px 16px 0' }}>
+        Depodan “Dükkana gönder” ile gönderilen mal burada kendiliğinden görünür, tekrar girmeyin. Yanlış girilen malı düzeltmek ya da silmek için balığa dokunun.
+      </p>
       {add && <AlimForm to={shopId} date={day} onClose={() => setAdd(false)} />}
       {pickList && (
         <MoveList
@@ -444,6 +447,8 @@ function SayimDay({ shopId, day, cur, counts }: { shopId: string; day: string; c
     toast(`${longDate(day)} depo sayımı kaydedildi`);
   };
   const free = s.cfg.products.filter((p) => !p.hidden && !ids.includes(p.id));
+  // Önceki sayım dün değilse (ör. haftalık pazar) tarihi yazılır
+  const onceLabel = prev && prev.date !== addDays(day, -1) ? `${shortDate(prev.date)} sayımından` : 'Dünden';
 
   return (
     <div className="card">
@@ -462,7 +467,7 @@ function SayimDay({ shopId, day, cur, counts }: { shopId: string; day: string; c
             <div className="grow">
               <b>{r.p.name}</b>
               <div className="tiny muted">
-                {r.once > 0 ? `Dünden ${num(r.once)} + ` : ''}Gelen {num(r.g)}
+                {r.once > 0 ? `${onceLabel} ${num(r.once)} + ` : ''}Gelen {num(r.g)}
               </div>
               <div className="row" style={{ gap: 8, marginTop: 6, alignItems: 'center' }}>
                 <span className="tiny muted">Depoda:</span>

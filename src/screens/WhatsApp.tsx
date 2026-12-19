@@ -22,6 +22,12 @@ const GROUP: Record<string, { id: string; name: string }> = {
 };
 const gid = (id: string) => GROUP[id]?.id ?? id;
 
+/** Saate göre selam: sabah "Günaydın!", gündüz "Merhaba!", akşam "İyi akşamlar!" */
+function selam() {
+  const h = new Date().getHours();
+  return h < 11 ? 'Günaydın!' : h < 18 ? 'Merhaba!' : 'İyi akşamlar!';
+}
+
 /** Yapıştırılan metnin içinden kanal kodunu bulur ("… takip edin: https://whatsapp.com/channel/XYZ" de olur). */
 function chanCode(text: string) {
   return /whatsapp\.com\/channel\/([A-Za-z0-9_-]+)/i.exec(text)?.[1];
@@ -72,7 +78,7 @@ export function WhatsApp() {
   const shops = s.cfg.shops.filter((x) => !x.pazar && fold(x.name) !== 'pazarlar').map((x) => x.name).join(' ve ');
   const pazar = s.cfg.shops.some((x) => x.pazar || fold(x.name) === 'pazarlar');
   const auto =
-    `🐟 Günaydın! Bugün (${longDate(s.today)}) taze balıklarımız geldi:\n` +
+    `🐟 ${selam()} Bugün (${longDate(s.today)}) taze balıklarımız geldi:\n` +
     (names.length ? names.map((n) => `• ${n}`).join('\n') : '• …') +
     `\n\n📍 ${shops} şubelerimizde${pazar ? ' ve haftalık pazarlarda' : ''} sizi bekliyoruz. Kanalımızı takip edin, her gün ne geldiyse buradan duyuruyoruz!`;
   const [text, setText] = useState<string | null>(null);

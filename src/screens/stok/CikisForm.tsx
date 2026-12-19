@@ -11,7 +11,7 @@ import { toast } from '../../ui/toast';
 export function CikisForm({ depot, productId, onClose }: { depot: string; productId?: string; onClose: () => void }) {
   const s = useShop();
   const me = s.me ?? { id: s.uid, name: 'Bilinmeyen' };
-  const items = s.stock
+  const items = s.stockNow
     .filter((x) => x.depotId === depot && x.qty > 0.0005)
     .map((x) => ({ id: x.productId, name: s.productName(x.productId), qty: x.qty }))
     .sort((a, b) => a.name.localeCompare(b.name, 'tr'));
@@ -24,16 +24,19 @@ export function CikisForm({ depot, productId, onClose }: { depot: string; produc
   const myShop = s.me?.shopId;
   const [pid, setPid] = useState(productId ?? items[0]?.id ?? '');
   const [qty, setQty] = useState('1');
-  const [dest, setDest] = useState(myShop && dests.some((d) => d.id === myShop) ? myShop : dests[0].id);
+  // Yer önceden seçili gelmez: unutulup mal yanlışlıkla ilk dükkana gitmesin
+  const [dest, setDest] = useState(myShop && dests.some((d) => d.id === myShop) ? myShop : '');
   const [money, setMoney] = useState('');
   const [date, setDate] = useState(s.today);
   const [err, setErr] = useState<string | null>(null);
   const cur = items.find((x) => x.id === pid)?.qty ?? 0;
+  const u = pid ? s.unitOf(pid) : 'kasa';
 
   const save = () => {
     const q = parseNum(qty);
     if (!pid) return setErr('Balık seçin.');
-    if (!(q > 0)) return setErr('Kaç kasa çıktığını yazın.');
+    if (!(q > 0)) return setErr(`Kaç ${u} çıktığını yazın.`);
+    if (!dest) return setErr('Nereye gittiğini seçin.');
     if (q > cur + 0.0005 && !confirm(`Depoda ${num(cur)} ${s.unitOf(pid)} var, siz ${num(q)} yazdınız. Yine de kaydedilsin mi?`)) return;
     const type: MoveType = dest === 'toptan' ? 'toptan' : dest === 'fire' ? 'fire' : s.depotIds.has(dest) ? 'transfer' : 'sevk';
     const m: MoveInput = { date, type, productId: pid, qty: round3(q), from: depot };
@@ -73,7 +76,7 @@ export function CikisForm({ depot, productId, onClose }: { depot: string; produc
               ))}
             </div>
           </Group>
-          <Group label="Kaç kasa?" hint={pid ? `Depoda ${num(cur)} kasa var${parseNum(qty) > cur ? ' — girilen sayı fazla' : ''}` : undefined}>
+          <Group label={`Kaç ${u}?`} hint={pid ? `Depoda ${num(cur)} ${u} var${parseNum(qty) > cur ? ' — girilen sayı fazla' : ''}` : undefined}>
             <Stepper value={qty} onChange={setQty} />
           </Group>
           <Group label="Nereye?">

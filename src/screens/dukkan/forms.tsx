@@ -53,7 +53,10 @@ export function SaleForm({ prev, onClose, shop, day }: { prev: Sale | null; onCl
       .map((l) => ({ productId: l.productId, qty: parseNum(l.qty), amount: parseNum(l.amount) }))
       .filter((l) => l.productId && (l.qty || l.amount));
     if (ls.some((l) => !okNum(l.qty) || !okNum(l.amount))) return setErr('Ürün satırlarındaki sayıları kontrol edin.');
-    saveSale(me, prev, {
+    // Dükkan sekmesinde her gün için tek satış kaydı var: aynı gün tekrar girilirse o kayıt düzeltilir
+    const same = prev ? null : (s.sales.find((x) => x.shopId === shopId && x.date === date) ?? null);
+    if (same && !confirm(`${s.shopName(shopId)} için bu günün satışı zaten girilmiş (${tl(same.total)}). Yeni tutarla değiştirilsin mi?`)) return;
+    saveSale(me, prev ?? same, {
       date,
       shopId,
       cash: vals[0],
@@ -171,15 +174,17 @@ export function ExpenseForm({ prev, onClose, shop, day, cat: cat0 }: { prev: Exp
   const me = useMe();
   const [date, setDate] = useState(prev?.date ?? day ?? s.today);
   const [shopId, setShopId] = useState(prev?.shopId ?? shop ?? s.me?.shopId ?? GENEL);
-  const [cat, setCat] = useState(prev?.cat ?? cat0 ?? s.cfg.expenseCats[0] ?? 'Diğer');
+  // Yeni masrafta tür seçili gelmez: unutulup yanlışlıkla "Kira" yazılmasın
+  const [cat, setCat] = useState(prev?.cat ?? cat0 ?? '');
   const [amount, setAmount] = useState(toInput(prev?.amount));
   const [note, setNote] = useState(prev?.note ?? '');
   const [err, setErr] = useState<string | null>(null);
-  const cats = s.cfg.expenseCats.includes(cat) ? s.cfg.expenseCats : [...s.cfg.expenseCats, cat];
+  const cats = !cat || s.cfg.expenseCats.includes(cat) ? s.cfg.expenseCats : [...s.cfg.expenseCats, cat];
 
   const save = () => {
     const a = parseNum(amount);
     if (!okNum(a) || a === 0) return setErr('Tutarı girin. Örnek: 1500 ya da 1.500,50');
+    if (!cat) return setErr('Masrafın türünü seçin (Buz, Mazot, Kira…).');
     saveExpense(me, prev, { date, shopId, cat, amount: round2(a), note });
     toast(prev ? 'Masraf güncellendi' : `Masraf kaydedildi: ${tl(a)}`);
     onClose();

@@ -1,4 +1,4 @@
-import { resizePhoto } from '../lib/photo';
+import { shopPhoto } from '../lib/photo';
 import { useState } from 'react';
 import { logout } from '../data/auth';
 import { exportCsv, exportJson, type CsvKind } from '../data/backup';
@@ -14,7 +14,6 @@ import { Field, Seg } from '../ui/bits';
 import { IconDownload, IconPhone, IconPlus } from '../ui/Icons';
 import { Sheet } from '../ui/Sheet';
 import { toast } from '../ui/toast';
-import { PRESETS, type PresetId } from '../weather/assess';
 import { searchPlace, type GeoResult } from '../weather/openmeteo';
 import type { Port } from '../weather/ports';
 import { useSeaSettings } from '../weather/useWeather';
@@ -26,8 +25,7 @@ export function Ayarlar() {
   const s = useShop();
   const [profile, setProfile] = useState(false);
   const setCfg = (patch: Partial<Config>) => {
-    saveConfig({ ...s.cfg, ...patch });
-    toast('Ayar kaydedildi');
+    if (saveConfig({ ...s.cfg, ...patch })) toast('Ayar kaydedildi');
   };
 
   return (
@@ -83,7 +81,7 @@ export function Ayarlar() {
       <BackupCard />
 
       <p className="tiny muted" style={{ margin: '8px 16px 20px' }}>
-        Balıkçım · sürüm {__BUILD__} · Hava: Open-Meteo.com (CC BY 4.0) · Tekne haritası: MarineTraffic
+        Balıkçım · sürüm {__BUILD__} · Deniz ve hava: MGM · Tekne haritası: VesselFinder · Yer arama: Open-Meteo.com (CC BY 4.0)
       </p>
       {profile && <ProfileSetup onClose={() => setProfile(false)} />}
     </div>
@@ -122,17 +120,10 @@ function SeaCard() {
   const toggle = (id: string, on: boolean) => sea.setOn(on ? [...sea.on, id] : sea.on.filter((x) => x !== id));
   return (
     <div className="card">
-      <h2>Deniz ve limanlar</h2>
+      <h2>Tekneler: limanlar</h2>
       <p className="small muted" style={{ marginTop: 0 }}>
-        Bu ayarlar yalnızca bu telefon içindir.
+        Tekneler sekmesindeki liman listesi. Bu ayar yalnızca bu telefon içindir.
       </p>
-      <Field label="Tekne tipi (Uygun / Dikkat / Kötü renklerini belirler)" hint={PRESETS[sea.preset]?.hint}>
-        <Seg<PresetId>
-          options={(Object.keys(PRESETS) as PresetId[]).map((id) => ({ id, label: PRESETS[id].label }))}
-          value={sea.preset}
-          onChange={sea.setPreset}
-        />
-      </Field>
       <div className="field">
         <span className="lbl">Gösterilecek limanlar</span>
         {sea.all.map((p) => (
@@ -222,8 +213,6 @@ function PlaceSearch({ onClose, onPick }: { onClose: () => void; onPick: (r: Geo
   );
 }
 
-/** Seçilen fotoğrafı küçültüp (en fazla 320 px) JPEG olarak döndürür; tüm telefonlarla paylaşıldığı için küçük tutulur. */
-const smallPhoto = (f: File) => resizePhoto(f, 900, 0.7);
 
 function PlaceList({ title, noun, items, onChange, shop }: { title: string; noun: string; items: Place[]; onChange: (p: Place[]) => void; shop?: boolean }) {
   const set = (id: string, patch: Partial<Place>) => onChange(items.map((x) => (x.id === id ? { ...x, ...patch } : x)));
@@ -243,12 +232,17 @@ function PlaceList({ title, noun, items, onChange, shop }: { title: string; noun
                   onChange={async (e) => {
                     const f = e.target.files?.[0];
                     e.target.value = '';
-                    if (f) set(p.id, { photo: await smallPhoto(f) });
+                    if (f) set(p.id, { photo: await shopPhoto(f) });
                   }}
                 />
               </label>
             )}
             <span className="grow b">{p.name}</span>
+            {shop && p.photo && (
+              <button className="btn small" onClick={() => confirm(`${p.name} fotoğrafı kaldırılsın mı?`) && set(p.id, { photo: undefined })}>
+                Fotoğrafı kaldır
+              </button>
+            )}
             <button
               className="btn small"
               onClick={() => {

@@ -1,4 +1,5 @@
 import { round3 } from '../lib/format';
+import { toast } from '../ui/toast';
 import { inc, store, type Op } from './store';
 import type { Config, Count, Employee, Expense, Move, Payment, Profile, Sale } from './types';
 
@@ -127,8 +128,18 @@ export function removeDoc(col: 'sales' | 'expenses' | 'payments' | 'employees' |
 }
 
 // ---------- Ayarlar ve profil ----------
-export function saveConfig(cfg: Config) {
-  store.commit([{ t: 'set', col: 'meta', id: 'config', data: { ...cfg, updatedAt: Date.now() } }]);
+/**
+ * Ortak ayarları kaydeder. Ayar belgesi en fazla 1 MB olabilir (Firebase sınırı); dükkan fotoğrafları
+ * da içinde durduğu için sınıra yaklaşılırsa kaydetmez ve false döner.
+ */
+export function saveConfig(cfg: Config): boolean {
+  const data = { ...cfg, updatedAt: Date.now() };
+  if (JSON.stringify(data).length > 900_000) {
+    toast('Kaydedilemedi: ayarlar çok büyüdü (dükkan fotoğrafları). Ayarlar’dan bir fotoğrafı kaldırın.', 'err');
+    return false;
+  }
+  store.commit([{ t: 'set', col: 'meta', id: 'config', data }]);
+  return true;
 }
 
 export function saveProfile(uid: string, p: Omit<Profile, 'id'>) {

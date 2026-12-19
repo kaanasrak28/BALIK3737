@@ -22,10 +22,11 @@ export function Stok() {
   const depot = s.cfg.depots.some((d) => d.id === depotPref) ? depotPref : (s.cfg.depots[0]?.id ?? '');
   const [form, setForm] = useState<Form | null>(null);
   const [fish, setFish] = useState<string | null>(null);
+  const [editMove, setEditMove] = useState<Move | null>(null);
 
   const items = useMemo(
     () =>
-      s.stock
+      s.stockNow
         .filter((x) => x.depotId === depot && Math.abs(x.qty) > 0.0005)
         .map((x) => ({ ...x, name: s.productName(x.productId), unit: s.unitOf(x.productId) }))
         .sort((a, b) => a.name.localeCompare(b.name, 'tr')),
@@ -34,10 +35,19 @@ export function Stok() {
   const totalKasa = sum(items.filter((x) => x.qty > 0 && x.unit === 'kasa'), (x) => x.qty);
   const totalAdet = sum(items.filter((x) => x.qty > 0 && x.unit === 'adet'), (x) => x.qty);
   // Bugün depoya giren ve çıkan
-  const todayIn = sum(s.moves.filter((m) => m.date === s.today && m.to === depot && (m.type === 'alim' || m.type === 'transfer')), (m) => m.qty);
-  const todayOut = sum(s.moves.filter((m) => m.date === s.today && m.from === depot && m.type !== 'sayim'), (m) => m.qty);
+  // Kasa ile adet toplanmaz: "12 kasa + 4 adet"
+  const byUnit = (ms: Move[]) => {
+    const k = sum(ms.filter((m) => s.unitOf(m.productId) !== 'adet'), (m) => m.qty);
+    const a = sum(ms.filter((m) => s.unitOf(m.productId) === 'adet'), (m) => m.qty);
+    return [k > 0 ? `${num(k)} kasa` : '', a > 0 ? `${num(a)} adet` : ''].filter(Boolean).join(' + ') || '0';
+  };
+  const todayIn = byUnit(s.moves.filter((m) => m.date === s.today && m.to === depot && (m.type === 'alim' || m.type === 'transfer')));
+  const todayOut = byUnit(s.moves.filter((m) => m.date === s.today && m.from === depot && m.type !== 'sayim'));
   const prodOf = (id: string) => s.cfg.products.find((p) => p.id === id) ?? { id, name: s.productName(id), unit: 'kasa' as const };
-
+  // Yarın ve sonrasına girilen mal: o gün depoya eklenir
+  const gelecek = s.incoming
+    .filter((m) => m.to === depot || m.from === depot)
+    .sort((a, b) => a.date.localeCompare(b.date));
 
   return (
     <div>
@@ -79,14 +89,42 @@ export function Stok() {
           </div>
         )}
         <div className="row between small muted" style={{ marginTop: 10 }}>
-          <span>Bugün giren: <b>{num(todayIn)}</b></span>
-          <span>Bugün çıkan: <b>{num(todayOut)}</b></span>
+          <span>Bugün giren: <b>{todayIn}</b></span>
+          <span>Bugün çıkan: <b>{todayOut}</b></span>
         </div>
         <p className="tiny muted" style={{ margin: '8px 0 0' }}>Balığa dokunun: sayım düzeltme ve geçmiş. 2 ve altı “Azaldı” diye işaretlenir.</p>
       </div>
 
+      {gelecek.length > 0 && (
+        <div className="card">
+          <h2 style={{ margin: '0 0 4px' }}>📅 İleri tarihli girişler</h2>
+          <p className="tiny muted" style={{ margin: '0 0 6px' }}>Henüz depoya sayılmadı; o gün gelince depoya eklenir. Düzeltmek için dokunun.</p>
+          <ul className="list buylist">
+            {gelecek.map((m) => {
+              const x = moveText(m, depot, s.placeName);
+              return (
+                <li key={m.id} className="tap" onClick={() => setEditMove(m)}>
+                  <FishPic p={prodOf(m.productId)} />
+                  <div className="grow">
+                    <div className="b">{s.productName(m.productId)}</div>
+                    <div className="tiny muted">
+                      {dayLabel(m.date, s.today)} · {x.t}
+                    </div>
+                  </div>
+                  <span className={`amt${x.q < 0 ? ' neg' : ''}`}>
+                    {x.q > 0 ? '+' : ''}
+                    {num(x.q)} {s.unitOf(m.productId)}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
+
       <div style={{ height: 12 }} />
 
+      {editMove && <MoveEdit m={editMove} onClose={() => setEditMove(null)} />}
       {form?.kind === 'alim' && <AlimForm to={depot} onClose={() => setForm(null)} />}
       {form?.kind === 'cikis' && <CikisForm depot={depot} productId={form.productId} onClose={() => setForm(null)} />}
       {fish && (
@@ -107,7 +145,7 @@ export function Stok() {
 function FishSheet({ depot, productId, onClose, onOut }: { depot: string; productId: string; onClose: () => void; onOut: () => void }) {
   const s = useShopData();
   const me = s.me ?? { id: s.uid, name: 'Bilinmeyen' };
-  const cur = s.stock.find((x) => x.id === stockId(depot, productId))?.qty ?? 0;
+  const cur = s.stockNow.find((x) => x.id === stockId(depot, productId))?.qty ?? 0;
   const [count, setCount] = useState(String(round3(Math.max(cur, 0))).replace('.', ','));
   const [edit, setEdit] = useState<Move | null>(null);
   const u = s.unitOf(productId);

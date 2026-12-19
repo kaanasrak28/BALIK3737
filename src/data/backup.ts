@@ -5,17 +5,35 @@ import { MOVE_TYPES, PAY_KINDS } from './types';
 
 // Yedek alma: tüm veriler JSON olarak, ya da Excel'de açılacak CSV dosyaları olarak.
 
-export function download(name: string, text: string, type: string) {
-  const blob = new Blob([text], { type });
+/**
+ * Dosyayı kaydeder. Telefonda paylaş menüsü açılır (Dosyalar'a kaydet, WhatsApp, Drive…);
+ * iPhone'da ana ekrandan açılan uygulamada doğrudan indirme ekranı takılıp kalabildiği için böyle.
+ * Paylaşım olmazsa doğrudan indirilir.
+ */
+export async function saveFile(blob: Blob, name: string) {
+  const file = new File([blob], name, { type: blob.type });
+  const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
+  if (nav.canShare?.({ files: [file] }) && /Android|iPhone|iPad/i.test(navigator.userAgent)) {
+    try {
+      await nav.share({ files: [file], title: name });
+      return;
+    } catch (e) {
+      if ((e as Error)?.name === 'AbortError') return;
+    }
+  }
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
+  a.href = URL.createObjectURL(file);
   a.download = name;
   document.body.appendChild(a);
   a.click();
   setTimeout(() => {
     URL.revokeObjectURL(a.href);
     a.remove();
-  }, 2000);
+  }, 4000);
+}
+
+export function download(name: string, text: string, type: string) {
+  return saveFile(new Blob([text], { type }), name);
 }
 
 const COLS = ['sales', 'expenses', 'moves', 'counts', 'payments', 'employees', 'stock', 'users', 'meta'];
@@ -23,7 +41,7 @@ const COLS = ['sales', 'expenses', 'moves', 'counts', 'payments', 'employees', '
 export async function exportJson() {
   const out: Record<string, unknown> = { uygulama: 'Balıkçım', tarih: new Date().toISOString() };
   for (const c of COLS) out[c] = (await store.fetch(c, [])).map(({ _pending, ...d }) => d);
-  download(`balikci-yedek-${todayStr()}.json`, JSON.stringify(out, null, 1), 'application/json');
+  await download(`balikci-yedek-${todayStr()}.json`, JSON.stringify(out, null, 1), 'application/json');
 }
 
 const cell = (v: unknown) => {
@@ -76,5 +94,5 @@ export async function exportCsv(kind: CsvKind, s: ShopData) {
     rows = docs.map((d) => [d.date, s.empName(d.empId), PAY_KINDS.find((k) => k.id === d.kind)?.label ?? d.kind, d.amount, d.note, d.by]);
   }
   const names: Record<CsvKind, string> = { sales: 'satislar', expenses: 'masraflar', moves: 'stok-hareketleri', payments: 'personel-odemeleri' };
-  download(`balikci-${names[kind]}-${todayStr()}.csv`, toCsv(header, rows), 'text/csv;charset=utf-8');
+  await download(`balikci-${names[kind]}-${todayStr()}.csv`, toCsv(header, rows), 'text/csv');
 }

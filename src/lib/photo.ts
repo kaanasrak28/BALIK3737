@@ -1,3 +1,6 @@
+/** Dükkan fotoğrafı: tüm telefonlarla ayar belgesinde paylaşıldığı için küçük tutulur (~60–90 KB). */
+export const shopPhoto = (f: File) => resizePhoto(f, 760, 0.62);
+
 /** Fotoğrafı küçültüp JPEG data URL yapar (ayar belgesinde saklanır). */
 export async function resizePhoto(file: File, max = 320, q = 0.72) {
   const bmp = await createImageBitmap(file);

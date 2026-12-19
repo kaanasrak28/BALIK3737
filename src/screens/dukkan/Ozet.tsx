@@ -42,7 +42,7 @@ export function Ozet({ open }: { open: (f: FormReq) => void }) {
           {today.pay.credit > 0 && <Kv k="Veresiye" v={tl(today.pay.credit)} />}
           <Kv k="Mal alımı" v={tl(today.purchases)} />
           <Kv k="Masraf" v={tl(today.expenses)} />
-          {today.staff > 0 && <Kv k="Personel ödemesi" v={tl(today.staff)} />}
+          {today.staff > 0 && <Kv k="Personel" v={tl(today.staff)} />}
         </div>
       </div>
 
@@ -93,12 +93,12 @@ function MonthCard() {
             {sum.wholesale > 0 && <Kv k="Toptan satış" v={tl(sum.wholesale)} />}
             <Kv k="Mal alımı" v={`− ${tl(sum.purchases)}`} />
             <Kv k="Masraflar" v={`− ${tl(sum.expenses)}`} />
-            <Kv k="Personel" v={`− ${tl(sum.staff)}`} />
+            {sum.staff > 0 && <Kv k="Personel" v={`− ${tl(sum.staff)}`} />}
             <div className="sep" />
             <Kv k="Tahmini kâr" v={tl(sum.profit)} cls={`tot ${sum.profit >= 0 ? 'pos' : 'neg'}`} />
           </div>
           <p className="tiny muted" style={{ margin: '6px 0 10px' }}>
-            Tahmini kâr = satış − mal alımı − masraf − personel ödemeleri. Depoda kalan mal hesaba katılmaz.
+            Tahmini kâr = satış − mal alımı − masraf − personel. Depoda kalan mal hesaba katılmaz.
           </p>
           {s.cfg.shops.length > 1 && (
             <>

@@ -1072,6 +1072,7 @@ table.data td:first-child {
 .fishpick button .fishpic { display: block; width: 100%; aspect-ratio: 3 / 2; object-fit: cover; }
 .fishpick button span { font-weight: 700; font-size: 0.85rem; padding: 4px 4px 0; line-height: 1.15; }
 .fishpick button:active { background: var(--sea-tint); }
+.fishpick button .dq { font-size: 0.7rem; color: var(--muted); padding: 0 4px; font-weight: 600; }
 button.fishtile { padding: 0 0 10px; font: inherit; color: var(--text); cursor: pointer; display: block; width: 100%; }
 .stockgrid { margin: 10px 0 0; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
 .fishtile.low { border-color: var(--warn); }
@@ -1117,8 +1118,15 @@ a.btn.big { text-decoration: none; display: flex; align-items: center; justify-c
 
 /* alım listesi ve depo sayımı */
 .buylist li, .cntlist li { display: flex; gap: 10px; align-items: flex-start; }
+/* Listelerdeki küçük balık resmi (özel boyut verilmemiş listelerde sayfayı taşırmasın) */
+.list li > .fishpic { width: 54px; height: 36px; object-fit: cover; border-radius: 8px; flex: none; margin-top: 2px; }
 .buylist li .fishpic { width: 54px; height: 36px; object-fit: cover; border-radius: 8px; flex: none; margin-top: 2px; }
 .cntlist li .fishpic { width: 72px; height: 48px; object-fit: cover; border-radius: 8px; flex: none; margin-top: 2px; }
+/* Çok dar telefonlarda (320 px) sayım satırı taşmasın */
+@media (max-width: 340px) {
+  .cntlist li .fishpic { width: 50px; height: 34px; }
+  .cntlist .stepper input { width: 56px; }
+}
 .cntlist li { padding: 10px 0; }
 
 /* düzenlenebilir kare ve kaydırarak silme */

@@ -28,7 +28,16 @@ export function AlimForm({ onClose, to: toInit, date: date0 }: { onClose: () => 
   const [date, setDate] = useState(date0 ?? s.today);
   const [source, setSource] = useLocalState<string>('son-hal', '');
   const places = [...s.cfg.depots, ...s.cfg.shops];
-  const [to, setTo] = useState(toInit && places.some((p) => p.id === toInit) ? toInit : (places[0]?.id ?? ''));
+  const [to, setTo0] = useState(toInit && places.some((p) => p.id === toInit) ? toInit : (places[0]?.id ?? ''));
+  // Dükkana gelen mal depodan geldiyse alım değil, depodan gönderim olarak kaydedilir (depodan düşer)
+  const toShop = !!to && !s.depotIds.has(to);
+  const [fromDepot, setFromDepot] = useState<string | null>(null);
+  const viaDepot = toShop && !!fromDepot;
+  const setTo = (id: string) => {
+    setTo0(id);
+    if (s.depotIds.has(id)) setFromDepot(null);
+  };
+  const depotQty = (pid: string) => (fromDepot ? (s.stockNow.find((x) => x.depotId === fromDepot && x.productId === pid)?.qty ?? 0) : 0);
   const [rows, setRows] = useState<Row[]>([]);
   const [pop, setPop] = useState<Row | null>(null);
   const [other, setOther] = useState('');
@@ -79,9 +88,18 @@ export function AlimForm({ onClose, to: toInit, date: date0 }: { onClose: () => 
       added.push(np);
       return np.id;
     };
+    if (viaDepot) {
+      // Depoda olandan fazlası yazıldıysa sor
+      const over = rows
+        .map((r) => ({ r, id: s.cfg.products.find((p) => fold(p.name) === fold(r.name))?.id }))
+        .filter((x) => !x.id || parseNum(x.r.qty) > depotQty(x.id) + 0.0005)
+        .map((x) => `${x.r.name} (depoda ${num(x.id ? depotQty(x.id) : 0)})`);
+      if (over.length && !confirm(`${s.placeName(fromDepot!)}'da yeterli yok: ${over.join(', ')}. Yine de kaydedilsin mi?`)) return;
+    }
     const list: MoveInput[] = rows.map((r) => {
       const q = round3(parseNum(r.qty));
       const p = round2(parseNum(r.price) || 0);
+      if (viaDepot) return { date, type: 'sevk', productId: idOf(r.name), qty: q, from: fromDepot!, to };
       const m: MoveInput = { date, type: 'alim', productId: idOf(r.name), qty: q, to };
       if (source) m.source = source;
       if (p > 0) {
@@ -92,13 +110,31 @@ export function AlimForm({ onClose, to: toInit, date: date0 }: { onClose: () => 
     });
     if (added.length) saveConfig({ ...s.cfg, products: [...s.cfg.products, ...added] });
     addMoves(me, list, s.depotIds);
-    toast(list.length === 1 ? 'Balık alımı kaydedildi' : `${list.length} balık kaydedildi`);
+    toast(viaDepot ? `Depodan gelen ${list.length} balık kaydedildi` : list.length === 1 ? 'Balık alımı kaydedildi' : `${list.length} balık kaydedildi`);
     onClose();
   };
 
+  const sourceGroup = (
+    <Group
+      label={toShop ? 'Nereden geldi?' : 'Nereden alındı?'}
+      hint={toShop ? (viaDepot ? 'Depodan gelen mal depodan düşer; fiyatı sorulmaz (alırken girildi).' : 'Depodan geldiyse “📦 depo”yu seçin; yoksa hal / yer seçin.') : undefined}
+    >
+      {toShop && (
+        <div className="chips" style={{ marginBottom: 6 }}>
+          {s.cfg.depots.map((d) => (
+            <button key={d.id} type="button" className={d.id === fromDepot ? 'on' : ''} onClick={() => setFromDepot(d.id === fromDepot ? null : d.id)}>
+              📦 {d.name}
+            </button>
+          ))}
+        </div>
+      )}
+      {!viaDepot && <Chips options={s.cfg.sources} value={source} onChange={(v) => setSource(v === source ? '' : v)} />}
+    </Group>
+  );
+
   return (
     <Sheet
-      title={`Balık alımı · ${dayShort(date, s.today)} ${shortDate(date)}`}
+      title={`${viaDepot ? 'Depodan gelen mal' : 'Balık alımı'} · ${dayShort(date, s.today)} ${shortDate(date)}`}
       onClose={onClose}
       footer={
         <button className="btn primary" onClick={save}>
@@ -106,14 +142,17 @@ export function AlimForm({ onClose, to: toInit, date: date0 }: { onClose: () => 
         </button>
       }
     >
-      <Group label="Balığa dokunun" hint="Dokununca kaç kasa ve fiyatı sorulur. Seçilenler yeşil olur; değiştirmek için tekrar dokunun.">
+      {/* Dükkana gelen malda ilk soru: depodan mı, halden mi? */}
+      {toShop && sourceGroup}
+      <Group label="Balığa dokunun" hint={viaDepot ? 'Dokununca kaç kasa geldiği sorulur. Seçilenler yeşil olur.' : 'Dokununca kaç kasa ve fiyatı sorulur. Seçilenler yeşil olur; değiştirmek için tekrar dokunun.'}>
         <div className="fishchips fishpick">
-          {quick.map((p) => {
+          {(viaDepot ? [...quick].sort((a, b) => Number(depotQty(b.id) > 0) - Number(depotQty(a.id) > 0)) : quick).map((p) => {
             const r = rowOf(p.name);
             return (
               <button key={p.id} type="button" className={r ? 'on' : ''} onClick={() => open(p.name)} aria-label={`+ ${p.name}`}>
                 <FishPic p={p} />
                 <span>{p.name}</span>
+                {viaDepot && <small className="dq">{depotQty(p.id) > 0 ? `depoda ${num(depotQty(p.id))}` : 'depoda yok'}</small>}
                 {r && (
                   <em className="badge">
                     ✓ {r.qty.replace('.', ',')} {p.unit}
@@ -149,14 +188,14 @@ export function AlimForm({ onClose, to: toInit, date: date0 }: { onClose: () => 
                   <b>{r.name}</b>
                   <div className="tiny muted">
                     {r.qty.replace('.', ',')} {unitFor(r.name)}
-                    {parseNum(r.price) > 0 ? ` × ${tl(parseNum(r.price))}` : ' · fiyat yok'}
+                    {viaDepot ? ` · ${s.placeName(fromDepot!)}'dan` : parseNum(r.price) > 0 ? ` × ${tl(parseNum(r.price))}` : ' · fiyat yok'}
                   </div>
                 </span>
-                <span className="amt">{tot(r) > 0 ? tl(tot(r)) : ''}</span>
+                <span className="amt">{!viaDepot && tot(r) > 0 ? tl(tot(r)) : ''}</span>
               </li>
             ))}
           </ul>
-          {totalT > 0 && (
+          {totalT > 0 && !viaDepot && (
             <div className="row between" style={{ paddingTop: 8, borderTop: '1px solid var(--line-2)' }}>
               <span className="b">Toplam · {qtyText}</span>
               <span className="hero">{tl(totalT)}</span>
@@ -166,9 +205,7 @@ export function AlimForm({ onClose, to: toInit, date: date0 }: { onClose: () => 
       )}
 
       <DateField value={date} onChange={setDate} />
-      <Group label="Nereden alındı?">
-        <Chips options={s.cfg.sources} value={source} onChange={(v) => setSource(v === source ? '' : v)} />
-      </Group>
+      {!toShop && sourceGroup}
       {places.length > 1 && (
         <Group label="Nereye kondu?" hint="Ana depoya konan balık depo stoğuna eklenir. Dükkana giden, o dükkanın gelen malında görünür.">
           <div className="chips">
@@ -187,6 +224,7 @@ export function AlimForm({ onClose, to: toInit, date: date0 }: { onClose: () => 
           row={pop}
           p={prodOf(pop.name)}
           exists={!!rowOf(pop.name)}
+          noPrice={viaDepot}
           onClose={() => setPop(null)}
           onOk={(r) => {
             put(r);
@@ -203,7 +241,7 @@ export function AlimForm({ onClose, to: toInit, date: date0 }: { onClose: () => 
 }
 
 /** Balığa dokununca açılan küçük pencere: kaç kasa, kasa fiyatı. */
-function QtyPop({ row, p, exists, onClose, onOk, onRemove }: { row: Row; p: Product; exists: boolean; onClose: () => void; onOk: (r: Row) => void; onRemove: () => void }) {
+function QtyPop({ row, p, exists, noPrice, onClose, onOk, onRemove }: { row: Row; p: Product; exists: boolean; noPrice?: boolean; onClose: () => void; onOk: (r: Row) => void; onRemove: () => void }) {
   useBackClose(onClose);
   const [qty, setQty] = useState(row.qty);
   const [price, setPrice] = useState(row.price);
@@ -225,11 +263,15 @@ function QtyPop({ row, p, exists, onClose, onOk, onRemove }: { row: Row; p: Prod
         </div>
         <div className="tiny muted">Kaç {u}?</div>
         <Stepper value={qty} onChange={setQty} />
-        <div className="tiny muted" style={{ marginTop: 10 }}>
-          {u === 'adet' ? 'Tane' : 'Kasa'} fiyatı (₺)
-        </div>
-        <NumInput money value={price} onChange={setPrice} />
-        {q > 0 && pr > 0 && (
+        {!noPrice && (
+          <>
+            <div className="tiny muted" style={{ marginTop: 10 }}>
+              {u === 'adet' ? 'Tane' : 'Kasa'} fiyatı (₺)
+            </div>
+            <NumInput money value={price} onChange={setPrice} />
+          </>
+        )}
+        {!noPrice && q > 0 && pr > 0 && (
           <div className="small" style={{ textAlign: 'right', marginTop: 6 }}>
             Tutar: <b className="num">{tl(round2(q * pr))}</b>
           </div>

@@ -1,6 +1,8 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { addDays, monthStart, todayStr } from '../lib/dates';
+import { round3 } from '../lib/format';
 import { GENEL, normalizeConfig } from './defaults';
+import { stockEffects, stockId } from './ops';
 import { useCol, useDocSub } from './hooks';
 import type { Config, Count, Employee, Expense, Move, Payment, Product, Profile, Sale, StockDoc } from './types';
 
@@ -27,6 +29,10 @@ export type ShopData = {
   payments: Payment[];
   employees: Employee[];
   stock: StockDoc[];
+  /** Bugünkü depo stoğu: ileri tarihli (yarın ve sonrası) girişler o gün gelene kadar sayılmaz. */
+  stockNow: StockDoc[];
+  /** İleri tarihli depo hareketleri (henüz gelmemiş mal) */
+  incoming: Move[];
   counts: Count[];
   loading: boolean;
   denied: boolean;
@@ -73,6 +79,12 @@ export function ShopProvider({ uid, email, children }: { uid: string; email?: st
     const depotIds = new Set(cfg.depots.map((d) => d.id));
     const product = (id?: string) => cfg.products.find((p) => p.id === id);
     const me = users.docs.find((u) => u.id === uid) ?? null;
+    // Kayıtlı stok tüm hareketleri içerir; ileri tarihli olanlar bugünden çıkarılır
+    const incoming = moves.docs.filter((m) => m.date > today && stockEffects(m, depotIds).length > 0);
+    const fut = new Map<string, number>();
+    for (const m of incoming)
+      for (const [d, q] of stockEffects(m, depotIds)) fut.set(stockId(d, m.productId), (fut.get(stockId(d, m.productId)) ?? 0) + q);
+    const stockNow = fut.size ? stock.docs.map((x) => (fut.has(x.id) ? { ...x, qty: round3(x.qty - fut.get(x.id)!) } : x)) : stock.docs;
     return {
       uid,
       email,
@@ -95,6 +107,8 @@ export function ShopProvider({ uid, email, children }: { uid: string; email?: st
       payments: payments.docs,
       employees: employees.docs,
       stock: stock.docs,
+      stockNow,
+      incoming,
       counts: counts.docs,
       loading: active && (sales.loading || expenses.loading || moves.loading || payments.loading || stock.loading),
       denied: [cfgDoc.denied, users.denied, sales.denied, expenses.denied, moves.denied, payments.denied].some(Boolean),
