@@ -1,10 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { deleteMove } from '../data/ops';
 import { useShopData } from '../data/shop';
 import type { Move } from '../data/types';
-import { addDays, longDate } from '../lib/dates';
+import { longDate } from '../lib/dates';
 import { num, sum, tl } from '../lib/format';
-import { useLocalState } from '../lib/local';
 import { Empty, PendingTag } from '../ui/bits';
 import { DayTabs } from '../ui/DayTabs';
 import { FishPic } from '../ui/FishPic';
@@ -12,16 +11,15 @@ import { toast } from '../ui/toast';
 import { AlimForm } from './stok/AlimForm';
 import { MoveEdit, SwipeRow } from './stok/MoveEdit';
 
-const DAYS = 14;
+const AHEAD = 4;
 
 /** Balık alımı: gün gün. Üstte günler; seçilen günün alımları, düzenle / kaydırıp sil. */
 export function Alimlar() {
   const s = useShopData();
   const [add, setAdd] = useState(false);
   const [buy, setBuy] = useState<Move | null>(null);
-  const days = useMemo(() => Array.from({ length: DAYS + 1 }, (_, i) => addDays(s.today, 1 - i)), [s.today]);
-  const [dayPref, setDay] = useLocalState<string>('alim-gun', s.today);
-  const day = days.includes(dayPref) ? dayPref : s.today;
+  // Her açılışta bugünden başlar; eski günler şeridin solundaki "Eski gün"den açılır
+  const [day, setDay] = useState(s.today);
   const prodOf = (id: string) => s.cfg.products.find((p) => p.id === id) ?? { id, name: s.productName(id), unit: 'kasa' as const };
 
   const buys = s.moves.filter((m) => m.type === 'alim');
@@ -33,7 +31,7 @@ export function Alimlar() {
 
   return (
     <div>
-      <DayTabs days={days} value={day} onChange={setDay} today={s.today} mark={(d) => buys.some((m) => m.date === d)} />
+      <DayTabs ahead={AHEAD} value={day} onChange={setDay} mark={(d) => buys.some((m) => m.date === d)} />
       <div style={{ margin: '10px 12px 0' }}>
         <button className="btn primary block big" onClick={() => setAdd(true)}>
           ➕ Balık alımı ekle

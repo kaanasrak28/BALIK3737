@@ -51,6 +51,7 @@ export function dayLabel(s: string, today = todayStr()) {
 export function dayShort(s: string, today = todayStr()) {
   if (s === today) return 'Bugün';
   if (s === addDays(today, 1)) return 'Yarın';
+  if (s === addDays(today, -1)) return 'Dün';
   return DAYS_SHORT[parseD(s).getDay()];
 }
 

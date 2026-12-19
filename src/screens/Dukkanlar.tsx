@@ -155,7 +155,7 @@ function Satislar({ shopId }: { shopId: string }) {
   const of = (d: string) => mine.filter((x) => x.date === d);
   return (
     <div>
-      <DayTabs days={days} value={day} onChange={setDay} today={s.today} mark={(d) => of(d).length > 0} />
+      <DayTabs value={day} onChange={setDay} mark={(d) => of(d).length > 0} />
       <SaleDay key={`${shopId}-${day}`} shopId={shopId} day={day} list={of(day)} />
       <div className="card" style={{ paddingTop: 4, paddingBottom: 4 }}>
         <div className="row between small muted" style={{ padding: '8px 0' }}>
@@ -251,7 +251,6 @@ function SaleDay({ shopId, day, list }: { shopId: string; day: string; list: Sal
 
 function GelenMal({ shopId }: { shopId: string }) {
   const s = useShop();
-  const days = useMemo(() => Array.from({ length: DAYS + 1 }, (_, i) => addDays(s.today, 1 - i)), [s.today]);
   const [day, setDay] = useState(s.today);
   const [add, setAdd] = useState(false);
   const [pickList, setPickList] = useState<Move[] | null>(null);
@@ -273,7 +272,7 @@ function GelenMal({ shopId }: { shopId: string }) {
           ➕ Mal ekle
         </button>
       </div>
-      <DayTabs days={days} value={day} onChange={setDay} today={s.today} mark={(d) => of(d).length > 0} />
+      <DayTabs ahead={4} value={day} onChange={setDay} mark={(d) => of(d).length > 0} />
       <div className="row between" style={{ margin: '12px 16px 4px' }}>
         <b>{longDate(day)}</b>
         {sum(list, (m) => m.total ?? 0) > 0 && <span className="total-pill">{tl(sum(list, (m) => m.total ?? 0))}</span>}
@@ -317,7 +316,6 @@ function GelenMal({ shopId }: { shopId: string }) {
 
 function Masraflar({ shopId }: { shopId: string }) {
   const s = useShop();
-  const days = useMemo(() => Array.from({ length: DAYS }, (_, i) => addDays(s.today, -i)), [s.today]);
   const [day, setDay] = useState(s.today);
   const [form, setForm] = useState<{ k: 'exp'; prev: Expense | null; cat?: string } | { k: 'pay'; prev: Payment | null } | null>(null);
   // Eski personel ödemesi kayıtları (personel listesiyle girilmiş olanlar) da gösterilir
@@ -341,7 +339,7 @@ function Masraflar({ shopId }: { shopId: string }) {
         </button>
         <div className="tiny muted" style={{ margin: '4px 4px 0' }}>Personel ödemesi için kategoriden “Personel”i seçin.</div>
       </div>
-      <DayTabs days={days} value={day} onChange={setDay} today={s.today} mark={(d) => total(d) > 0} />
+      <DayTabs value={day} onChange={setDay} mark={(d) => total(d) > 0} />
       <div className="card" style={{ paddingTop: 6, paddingBottom: 6 }}>
         <div className="row between" style={{ padding: '6px 0' }}>
           <h2 style={{ margin: 0 }}>{longDate(day)}</h2>
@@ -382,13 +380,12 @@ function Masraflar({ shopId }: { shopId: string }) {
 /** Dükkanın soğuk hava deposu: akşam ne kaldığı sayılır; satılan = önceki sayım + gelen − kalan. */
 function DepoSayim({ shopId }: { shopId: string }) {
   const s = useShop();
-  const days = useMemo(() => Array.from({ length: DAYS }, (_, i) => addDays(s.today, -i)), [s.today]);
   const [day, setDay] = useState(s.today);
   const mine = s.counts.filter((c) => c.shopId === shopId);
   const cur = mine.find((c) => c.date === day) ?? null;
   return (
     <div>
-      <DayTabs days={days} value={day} onChange={setDay} today={s.today} mark={(d) => mine.some((c) => c.date === d)} />
+      <DayTabs value={day} onChange={setDay} mark={(d) => mine.some((c) => c.date === d)} />
       <SayimDay key={`${shopId}-${day}-${cur?.id ?? ''}`} shopId={shopId} day={day} cur={cur} counts={mine} />
     </div>
   );

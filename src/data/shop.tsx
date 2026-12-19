@@ -19,6 +19,8 @@ export type ShopData = {
   activate: () => void;
   today: string;
   from: string;
+  /** Daha eski bir gün açılınca o günün (ve öncesindeki 2 haftanın) kayıtlarını da yükler. */
+  loadFrom: (d: string) => void;
   sales: Sale[];
   expenses: Expense[];
   moves: Move[];
@@ -46,11 +48,13 @@ export function ShopProvider({ uid, email, children }: { uid: string; email?: st
     const t = setInterval(() => setToday(todayStr()), 60_000);
     return () => clearInterval(t);
   }, []);
+  const [early, setEarly] = useState<string | null>(null);
   const from = useMemo(() => {
     const a = monthStart(today);
     const b = addDays(today, -13);
-    return a < b ? a : b;
-  }, [today]);
+    const f = a < b ? a : b;
+    return early && early < f ? early : f;
+  }, [today, early]);
 
   const cfgDoc = useDocSub<Partial<Config>>('meta', 'config');
   const users = useCol<Profile>('users');
@@ -81,6 +85,10 @@ export function ShopProvider({ uid, email, children }: { uid: string; email?: st
       activate: () => setActive(true),
       today,
       from,
+      loadFrom: (d) => {
+        const e = addDays(d, -14);
+        if (e < from) setEarly(e);
+      },
       sales: sales.docs,
       expenses: expenses.docs,
       moves: moves.docs,
