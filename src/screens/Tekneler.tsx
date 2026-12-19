@@ -9,7 +9,7 @@ export function Tekneler() {
   const views = [{ id: 'all', name: 'Tüm Karadeniz', lat: 42.3, lon: 33.5, zoom: 6 }, ...sea.ports.map((p) => ({ id: p.id, name: p.short ?? p.name, lat: p.lat, lon: p.lon, zoom: 10 }))];
   const [vid, setVid] = useState('all');
   const v = views.find((x) => x.id === vid) ?? views[0];
-  const src = `https://www.vesselfinder.com/aismap?zoom=${v.zoom}&lat=${v.lat}&lon=${v.lon}&width=100%25&height=100%25&names=true&track=false&fleet=false&fleet_name=false&fleet_hide_old_positions=false&clicktoact=false&store_pos=false&ra=${encodeURIComponent(location.origin)}`;
+  const src = `https://www.vesselfinder.com/aismap?zoom=${v.zoom}&lat=${v.lat}&lon=${v.lon}&width=100%25&height=100%25&names=false&track=false&fleet=false&fleet_name=false&fleet_hide_old_positions=false&fil=32&clicktoact=false&store_pos=false&ra=${encodeURIComponent(location.origin)}`;
   const link = (url: string, label: string, sub?: string) => (
     <a key={label} className="mt-link" href={url} target="_blank" rel="noopener noreferrer">
       <span className="grow">
@@ -32,7 +32,7 @@ export function Tekneler() {
         <iframe key={src} src={src} title="Canlı gemi haritası" loading="lazy" allow="fullscreen" />
       </div>
       <p className="tiny muted" style={{ margin: '4px 16px 8px' }}>
-        Canlı gemi haritası: VesselFinder. Gemiye dokununca adı ve türü çıkar. Parmakla kaydırıp büyütebilirsiniz.
+        Yalnızca balıkçı tekneleri gösterilir (VesselFinder). Tekneye dokununca adı çıkar. Parmakla kaydırıp büyütebilirsiniz.
       </p>
       <div className="card">
         <h2>MarineTraffic'te balıkçıları süz</h2>
