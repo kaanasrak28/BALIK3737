@@ -12,6 +12,7 @@ export const DEFAULT_CONFIG: Config = {
   depots: [{ id: 'p1', name: 'Ana Depo' }],
   products: [
     P('hamsi', 'Hamsi'),
+    P('hamsi-sok', 'Hamsi (Şoklu)'),
     P('istavrit', 'İstavrit'),
     P('palamut', 'Palamut'),
     P('lufer', 'Lüfer'),
@@ -61,10 +62,18 @@ export function normalizeConfig(doc: Partial<Config> | null | undefined): Config
       x.name === '1. Dükkan' ? { ...x, name: 'Sanayi', cam: x.cam ?? 'tuya' } : x.name === '2. Dükkan' ? { ...x, name: 'Cadde' } : x,
     ),
     depots: arr(d.depots, DEFAULT_CONFIG.depots),
-    products: arr(d.products, DEFAULT_CONFIG.products),
+    products: withSok(arr(d.products, DEFAULT_CONFIG.products)),
     expenseCats: arr(d.expenseCats, DEFAULT_CONFIG.expenseCats),
     sources: arr(d.sources, DEFAULT_CONFIG.sources),
   };
 }
 
 export const GENEL = 'genel'; // masraf herhangi bir dükkana ait değilse
+
+/** Şoklu hamsi sonradan eklendi: kayıtlı listede yoksa hamsinin hemen arkasına konur. */
+function withSok(ps: Config['products']) {
+  if (ps.some((p) => p.id === 'hamsi-sok')) return ps;
+  const i = ps.findIndex((p) => p.id === 'hamsi');
+  const sok = { id: 'hamsi-sok', name: 'Hamsi (Şoklu)', unit: 'kasa' as const };
+  return i < 0 ? [...ps, sok] : [...ps.slice(0, i + 1), sok, ...ps.slice(i + 1)];
+}

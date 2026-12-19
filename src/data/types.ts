@@ -1,7 +1,8 @@
 export type Unit = 'kg' | 'kasa' | 'adet';
 /** photo: küçük resim (data URL); cam: dükkan kamerasını açan bağlantı */
 export type Place = { id: string; name: string; photo?: string; cam?: string };
-export type Product = { id: string; name: string; unit: Unit; hidden?: boolean };
+/** photo: balığın küçük resmi (data URL), yoksa çizim gösterilir */
+export type Product = { id: string; name: string; unit: Unit; hidden?: boolean; photo?: string };
 
 /** Tüm telefonlarda ortak ayarlar (Firestore: meta/config) */
 export type Config = {

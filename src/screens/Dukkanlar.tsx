@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { saveConfig, saveSale } from '../data/ops';
+import { removeDoc, saveConfig, saveSale } from '../data/ops';
 import { useShop, useShopData } from '../data/shop';
 import type { Move, Sale } from '../data/types';
 import { camHref } from '../lib/camera';
@@ -10,6 +10,8 @@ import { resizePhoto } from '../lib/photo';
 import { Empty, NumInput, Seg } from '../ui/bits';
 import { toast } from '../ui/toast';
 import { Dukkan } from './dukkan/Dukkan';
+import { AlimForm } from './stok/AlimForm';
+import { FishPic } from '../ui/FishPic';
 
 type Sub = 'satis' | 'mal';
 const DAYS = 14;
@@ -31,7 +33,7 @@ export function Dukkanlar() {
         </div>
       )}
       <ShopHero id={shop.id} />
-      <div className="subtabs">
+      <div className="subtabs nostick">
         <Seg
           options={[
             { id: 'satis' as Sub, label: '💵 Günlük satış' },
@@ -153,19 +155,26 @@ function SaleDay({ shopId, day, list }: { shopId: string; day: string; list: Sal
   const c = parseNum(cash);
   const k = parseNum(card);
   const bad = [c, k].some((v) => !Number.isFinite(v) || v < 0);
-  const total = bad ? NaN : round2(c + k + (prev?.transfer ?? 0) + (prev?.credit ?? 0));
-  const changed = !prev || c !== prev.cash || k !== prev.card;
+  // Toplam yalnızca nakit + POS. (Eski kayıtlardaki havale/veresiye kaydedince sıfırlanır.)
+  const total = bad ? NaN : round2(c + k);
+  const changed = !prev || c !== prev.cash || k !== prev.card || total !== prev.total;
   const save = () => {
     if (bad) return toast('Tutarı kontrol edin. Örnek: 12500');
     if (!prev && !(total > 0)) return toast('Nakit ya da POS tutarı girin');
+    if (prev && !(total > 0)) {
+      for (const x of list) removeDoc('sales', x.id);
+      setCash('');
+      setCard('');
+      return toast(`${longDate(day)} satışı silindi`);
+    }
     const me = s.me ?? { id: s.uid, name: 'Bilinmeyen' };
     saveSale(me, prev, {
       date: day,
       shopId,
       cash: c,
       card: k,
-      transfer: prev?.transfer ?? 0,
-      credit: prev?.credit ?? 0,
+      transfer: 0,
+      credit: 0,
       total,
       lines: prev?.lines,
       note: prev?.note ?? '',
@@ -206,37 +215,86 @@ function GelenMal({ shopId }: { shopId: string }) {
   const s = useShop();
   const days = useMemo(() => Array.from({ length: DAYS }, (_, i) => addDays(s.today, -i)), [s.today]);
   const [day, setDay] = useState(s.today);
+  const [add, setAdd] = useState(false);
+  const [photoFor, setPhotoFor] = useState<string | null>(null);
+  const file = useRef<HTMLInputElement>(null);
   const mine = s.moves.filter((m) => m.to === shopId && (m.type === 'sevk' || m.type === 'alim'));
   const of = (d: string) => mine.filter((m) => m.date === d);
   const list = of(day);
+  // Aynı balık tek kare: o gün bu dükkana toplam kaç kasa indi
+  const tiles = useMemo(() => {
+    const m = new Map<string, Move[]>();
+    for (const x of list) m.set(x.productId, [...(m.get(x.productId) ?? []), x]);
+    return [...m.entries()].map(([pid, xs]) => ({ pid, xs, qty: round2(sum(xs, (x) => x.qty)) })).sort((a, b) => b.qty - a.qty);
+  }, [list]);
   const from = (m: Move) => (m.type === 'sevk' ? s.placeName(m.from) : (m.source ?? 'Hal'));
   const kasa = round2(sum(list, (m) => m.qty));
+  const setPhoto = async (f: File) => {
+    if (!photoFor) return;
+    try {
+      const photo = await resizePhoto(f, 240, 0.65);
+      saveConfig({ ...s.cfg, products: s.cfg.products.map((p) => (p.id === photoFor ? { ...p, photo } : p)) });
+      toast('Balık fotoğrafı kaydedildi');
+    } catch {
+      toast('Fotoğraf okunamadı');
+    }
+    setPhotoFor(null);
+  };
   return (
     <div>
-      <DayTabs days={days} value={day} onChange={setDay} today={s.today} mark={(d) => of(d).length > 0} />
-      <div className="card" style={{ paddingTop: 6, paddingBottom: 6 }}>
-        <div className="row between" style={{ padding: '6px 0' }}>
-          <h2 style={{ margin: 0 }}>{longDate(day)}</h2>
-          {list.length > 0 && <span className="total-pill">{String(kasa).replace('.', ',')} kasa</span>}
-        </div>
-        {list.length === 0 && <Empty>Bu gün bu dükkana mal inmedi.</Empty>}
-        <ul className="list">
-          {list.map((m) => (
-            <li key={m.id}>
-              <span className="grow">
-                <b>{s.productName(m.productId)}</b>
-                <div className="tiny muted">{from(m)}{m.by ? ` · ${m.by}` : ''}</div>
-              </span>
-              <span className="amt">
-                {String(m.qty).replace('.', ',')} {s.unitOf(m.productId)}
-              </span>
-            </li>
-          ))}
-        </ul>
+      <div style={{ margin: '10px 12px 0' }}>
+        <button className="btn primary block big" onClick={() => setAdd(true)}>
+          ➕ Mal ekle
+        </button>
       </div>
-      <p className="tiny muted" style={{ margin: '0 16px' }}>
-        Depodan dükkana çıkış (Stok → Depodan çıkış) ve doğrudan dükkana yapılan alımlar burada görünür.
+      <DayTabs days={days} value={day} onChange={setDay} today={s.today} mark={(d) => of(d).length > 0} />
+      <div className="row between" style={{ margin: '12px 16px 4px' }}>
+        <b>{longDate(day)}</b>
+        {list.length > 0 && <span className="total-pill">{String(kasa).replace('.', ',')} kasa</span>}
+      </div>
+      {tiles.length === 0 && <Empty>Bu gün bu dükkana mal inmedi.</Empty>}
+      <div className="fishgrid">
+        {tiles.map((t) => {
+          const p = s.cfg.products.find((x) => x.id === t.pid) ?? { id: t.pid, name: s.productName(t.pid), unit: 'kasa' as const };
+          return (
+            <div key={t.pid} className="fishtile">
+              <FishPic p={p} />
+              <button
+                type="button"
+                className="setpic"
+                aria-label={`${p.name} fotoğrafı koy`}
+                onClick={() => {
+                  setPhotoFor(p.id);
+                  file.current?.click();
+                }}
+              >
+                📷
+              </button>
+              <div className="nm">{p.name}</div>
+              <div className="qt">
+                {String(t.qty).replace('.', ',')} <small>{s.unitOf(t.pid)}</small>
+              </div>
+              <div className="fr">{[...new Set(t.xs.map(from))].join(', ')}</div>
+            </div>
+          );
+        })}
+      </div>
+      <input
+        ref={file}
+        type="file"
+        accept="image/*"
+        hidden
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          e.target.value = '';
+          if (f) void setPhoto(f);
+          else setPhotoFor(null);
+        }}
+      />
+      <p className="tiny muted" style={{ margin: '8px 16px 0' }}>
+        "Mal ekle" ile girilen ve depodan bu dükkana çıkan mallar burada görünür. Balığın resmini değiştirmek için 📷'ya dokunun.
       </p>
+      {add && <AlimForm to={shopId} onClose={() => setAdd(false)} />}
     </div>
   );
 }

@@ -24,13 +24,13 @@ function slug(name: string, taken: Set<string>) {
 }
 
 /** Balık ekle (hal'den alım): birden çok balık tek seferde; istenirse kağıttan taranır. */
-export function AlimForm({ onClose, file }: { onClose: () => void; file?: File }) {
+export function AlimForm({ onClose, file, to: toInit }: { onClose: () => void; file?: File; to?: string }) {
   const s = useShop();
   const me = s.me ?? { id: s.uid, name: 'Bilinmeyen' };
   const [date, setDate] = useState(s.today);
   const [source, setSource] = useLocalState<string>('son-hal', '');
   const places = [...s.cfg.depots, ...s.cfg.shops];
-  const [to, setTo] = useState(places[0]?.id ?? '');
+  const [to, setTo] = useState(toInit && places.some((p) => p.id === toInit) ? toInit : (places[0]?.id ?? ''));
   const [rows, setRows] = useState<Row[]>(() => [blank()]);
   const [err, setErr] = useState<string | null>(null);
   const [scan, setScan] = useState<Scan | null>(null);

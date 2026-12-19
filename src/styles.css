@@ -1053,3 +1053,12 @@ table.data td:first-child {
 .dtabs button.on span { color: #dbe8f0; }
 .dtabs .dot { position: absolute; top: 5px; right: 6px; width: 7px; height: 7px; border-radius: 50%; background: #0b8a1f; }
 .saleday .fld { display: flex; flex-direction: column; gap: 4px; font-weight: 600; }
+.subtabs.nostick { position: static; }
+.fishgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin: 8px 12px 0; }
+.fishtile { position: relative; background: var(--card); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); overflow: hidden; text-align: center; padding-bottom: 10px; }
+.fishtile .fishpic { display: block; width: 100%; aspect-ratio: 3 / 2; object-fit: cover; }
+.fishtile .nm { font-weight: 700; font-size: 1.05rem; margin-top: 6px; }
+.fishtile .qt { font-size: 1.9rem; font-weight: 800; color: var(--sea); line-height: 1.1; }
+.fishtile .qt small { font-size: 0.95rem; font-weight: 600; color: var(--muted); }
+.fishtile .fr { font-size: 0.75rem; color: var(--muted); padding: 2px 8px 0; }
+.fishtile .setpic { position: absolute; top: 6px; right: 6px; width: 34px; height: 34px; border-radius: 50%; border: 0; background: rgba(255, 255, 255, 0.85); font-size: 1rem; cursor: pointer; }
