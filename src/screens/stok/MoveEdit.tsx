@@ -8,6 +8,7 @@ import { Chips, DateField, Group, NumInput, Stepper } from '../../ui/bits';
 import { FishPic } from '../../ui/FishPic';
 import { Sheet } from '../../ui/Sheet';
 import { toast } from '../../ui/toast';
+import { FiyatGecmisi, lastBuyText } from './Fiyat';
 
 /** Yanlış girilen malı düzelt ya da sil. */
 export function MoveEdit({ m, onClose }: { m: Move; onClose: () => void }) {
@@ -18,7 +19,7 @@ export function MoveEdit({ m, onClose }: { m: Move; onClose: () => void }) {
   const isAlim = m.type === 'alim';
   const isToptan = m.type === 'toptan';
   // Dükkana / başka depoya giden malda gittiği yer değiştirilebilir
-  const dests = m.type === 'sevk' ? s.cfg.shops : m.type === 'transfer' ? s.cfg.depots.filter((d) => d.id !== m.from) : [];
+  const dests = m.type === 'sevk' ? s.cfg.shops.filter((x) => x.id !== m.from) : m.type === 'transfer' ? s.cfg.depots.filter((d) => d.id !== m.from) : [];
   const [productId, setProductId] = useState(m.productId);
   const [qty, setQty] = useState(toInput(m.qty));
   const [price, setPrice] = useState(toInput(m.price));
@@ -26,6 +27,8 @@ export function MoveEdit({ m, onClose }: { m: Move; onClose: () => void }) {
   const [source, setSource] = useState(m.source ?? '');
   const [to, setTo] = useState(m.to ?? '');
   const [money, setMoney] = useState(toInput(m.total));
+  const [fiyat, setFiyat] = useState(false);
+  const onceki = isAlim ? lastBuyText(s.moves, productId, m.id) : '';
   const places = [...s.cfg.depots, ...s.cfg.shops];
   const q = parseNum(qty);
   const pr = parseNum(price);
@@ -79,7 +82,7 @@ export function MoveEdit({ m, onClose }: { m: Move; onClose: () => void }) {
         <div>
           <b>{s.productName(productId)}</b>
           <div className="tiny muted">
-            {kindText(m, s.placeName)} · {m.by}
+            {kindText(m, s.placeName, s.depotIds)} · {m.by}
           </div>
         </div>
       </div>
@@ -105,6 +108,12 @@ export function MoveEdit({ m, onClose }: { m: Move; onClose: () => void }) {
               Tutar: <b className="num">{tl(round2(q * pr))}</b>
             </div>
           )}
+          <div className="tiny muted" style={{ marginTop: 4 }}>
+            {onceki ? `Önceki alış: ${onceki} · ` : ''}
+            <button type="button" className="linkbtn" onClick={() => setFiyat(true)}>
+              📈 Fiyat geçmişi
+            </button>
+          </div>
         </Group>
       )}
       {isToptan && (
@@ -141,12 +150,13 @@ export function MoveEdit({ m, onClose }: { m: Move; onClose: () => void }) {
         </>
       )}
       <p className="tiny muted">Girildiği gün: {dayLabel(m.date, s.today)}</p>
+      {fiyat && <FiyatGecmisi productId={productId} onClose={() => setFiyat(false)} />}
     </Sheet>
   );
 }
 
-/** Hareketin türü ve yeri: "Alım · Samsun Hali", "Ana Depo → Cadde", "Bozuldu (fire)" */
-function kindText(m: Move, place: (id?: string) => string) {
+/** Hareketin türü ve yeri: "Alım · Samsun Hali", "Ana Depo → Cadde", "Bozuldu (fire)", "Çöpe atıldı · Sanayi" */
+export function kindText(m: Move, place: (id?: string) => string, depotIds: Set<string>) {
   switch (m.type) {
     case 'alim':
       return `Alım${m.source ? ` · ${m.source}` : ''}`;
@@ -154,7 +164,7 @@ function kindText(m: Move, place: (id?: string) => string) {
     case 'transfer':
       return `${place(m.from)} → ${place(m.to)}`;
     case 'fire':
-      return `Bozuldu (fire) · ${place(m.from)}`;
+      return depotIds.has(m.from ?? '') ? `Bozuldu (fire) · ${place(m.from)}` : `Çöpe atıldı · ${place(m.from)}`;
     case 'toptan':
       return `Toptan satış · ${place(m.from)}`;
     case 'sayim':
@@ -172,7 +182,7 @@ export function MoveList({ moves, onPick, onClose }: { moves: Move[]; onPick: (m
         {moves.map((m) => (
           <li key={m.id} className="tap" onClick={() => onPick(m)}>
             <span className="grow">
-              {m.type === 'sevk' ? `${s.placeName(m.from)}'dan` : (m.source ?? 'Alım')}
+              {m.type === 'alim' ? (m.source ?? 'Alım') : kindText(m, s.placeName, s.depotIds)}
               <div className="tiny muted">{m.by}</div>
             </span>
             <span className="amt">

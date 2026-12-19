@@ -62,7 +62,7 @@ export function summarize(
     expByCat: groupSum(e, (x) => x.cat, (x) => x.amount),
     purchasesBySource: groupSum(buys, (x) => x.source || 'Diğer', (x) => x.total || 0),
     waste: m.filter((x) => x.type === 'fire').length,
-    counts: { sales: s.length, expenses: e.length, moves: m.length, payments: p.length },
+    counts: { sales: s.filter((x) => !x.closed).length, expenses: e.length, moves: m.length, payments: p.length },
   };
 }
 

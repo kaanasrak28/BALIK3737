@@ -16,6 +16,8 @@ import { Tekneler } from './screens/Tekneler';
 import { Toasts } from './ui/bits';
 import { IconSettings } from './ui/Icons';
 import { toast } from './ui/toast';
+import { peek, useNavTick } from './lib/nav';
+import { useReminderCount } from './screens/Hatirlatma';
 
 type Tab = 'deniz' | 'hava' | 'tekneler' | 'whatsapp' | 'dukkan' | 'alim' | 'ayarlar';
 const TABS: { id: Tab; label: string; title: string; ic: string }[] = [
@@ -86,6 +88,24 @@ function Shell() {
   const updateReady = useUpdateReady();
   const needProfile = !s.meLoading && !s.me && !s.denied;
   const current = tab === 'ayarlar' ? AYARLAR : (TABS.find((t) => t.id === tab) ?? TABS[0]);
+  // Hatırlatmaya dokununca ilgili sekmeye geç
+  const tick = useNavTick();
+  useEffect(() => {
+    const r = peek();
+    if (r && r.tab !== tab) {
+      setTab(r.tab);
+      window.scrollTo(0, 0);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tick]);
+  const eksik = useReminderCount();
+  // Alttaki “Dükkanlar” sayısı hava ekranında da görünsün: veriyi biraz sonra dinlemeye başla
+  useEffect(() => {
+    if (s.active || !s.me) return;
+    const id = setTimeout(() => s.activate(), 3000);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [s.active, s.me]);
 
   return (
     <div className="app">
@@ -142,6 +162,7 @@ function Shell() {
             >
               <span className="ic" aria-hidden>
                 {ic}
+                {id === 'dukkan' && eksik > 0 && <i className="tbadge">{eksik > 9 ? '9+' : eksik}</i>}
               </span>
               {label}
             </button>

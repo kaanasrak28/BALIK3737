@@ -1153,3 +1153,32 @@ button.fishtile { position: relative; }
 button.mt-link { width: 100%; background: none; border: 0; border-bottom: 1px solid var(--line-2); font: inherit; color: inherit; text-align: left; cursor: pointer; }
 button.mt-link:last-child { border-bottom: 0; }
 button.mt-link.on b { color: var(--sea); }
+
+/* ---------- hatırlatmalar ---------- */
+.card.remind { border-color: var(--warn); background: var(--warn-bg); padding-top: 4px; padding-bottom: 4px; margin-top: 10px; }
+.remind-head { display: flex; align-items: center; gap: 8px; width: 100%; border: 0; background: none; font: inherit; color: var(--warn-ink); padding: 8px 0; cursor: pointer; text-align: left; }
+.card.remind .list > li { gap: 8px; align-items: center; border-color: rgba(122, 82, 0, 0.15); }
+.card.remind .btn.small { flex: none; white-space: nowrap; }
+.card.remind > .btn { margin: 2px 0 6px; }
+.tabbar button .ic { position: relative; }
+.tbadge { position: absolute; top: -3px; right: -11px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: #d93025; color: #fff; font-size: 0.68rem; font-style: normal; font-weight: 700; line-height: 18px; text-align: center; box-shadow: 0 0 0 2px #fff; }
+.linkbtn { border: 0; background: none; padding: 0; font: inherit; color: var(--sea); text-decoration: underline; cursor: pointer; }
+.sechead { margin: 14px 16px 2px; font-size: 1rem; }
+.fishtile.outtile .qt { color: #8a5a00; }
+.biten { margin-top: 8px; line-height: 1.7; }
+.biten .linkbtn { color: var(--warn-ink); font-weight: 700; }
+
+/* ---------- fiyat geçmişi ---------- */
+.pricechart { margin: 4px 0 0; }
+.pricechart svg { width: 100%; height: auto; display: block; overflow: visible; }
+.pricechart .grid { stroke: var(--line); stroke-width: 1; }
+.pricechart .ln { fill: none; stroke: var(--sea-2); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.pricechart .dot { fill: var(--sea-2); stroke: #fff; stroke-width: 2; }
+.pricechart .dot.on { fill: var(--sea); }
+.pricechart .hit { fill: transparent; cursor: pointer; }
+.pricechart .cross { stroke: var(--muted); stroke-width: 1; opacity: 0.45; }
+.pricechart .axis { font-size: 10px; fill: var(--muted); }
+.pricechart .tipbg { fill: var(--text); }
+.pricechart .tiptx { fill: #fff; font-size: 12px; font-weight: 700; }
+.pricechart figcaption { margin-top: 2px; }
+.pricelink { margin-top: 10px; }

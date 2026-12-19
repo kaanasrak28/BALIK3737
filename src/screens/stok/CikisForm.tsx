@@ -6,6 +6,8 @@ import { num, parseNum, round2, round3 } from '../../lib/format';
 import { DateField, Empty, Group, NumInput, Stepper } from '../../ui/bits';
 import { Sheet } from '../../ui/Sheet';
 import { toast } from '../../ui/toast';
+import { sameMoves } from '../../data/shopstock';
+import { ye } from '../../lib/text';
 
 /** Depodan çıkış: dükkana gitti, başka depoya gitti, toptan satıldı ya da bozuldu. */
 export function CikisForm({ depot, productId, onClose }: { depot: string; productId?: string; onClose: () => void }) {
@@ -37,8 +39,13 @@ export function CikisForm({ depot, productId, onClose }: { depot: string; produc
     if (!pid) return setErr('Balık seçin.');
     if (!(q > 0)) return setErr(`Kaç ${u} çıktığını yazın.`);
     if (!dest) return setErr('Nereye gittiğini seçin.');
-    if (q > cur + 0.0005 && !confirm(`Depoda ${num(cur)} ${s.unitOf(pid)} var, siz ${num(q)} yazdınız. Yine de kaydedilsin mi?`)) return;
     const type: MoveType = dest === 'toptan' ? 'toptan' : dest === 'fire' ? 'fire' : s.depotIds.has(dest) ? 'transfer' : 'sevk';
+    if (type === 'sevk') {
+      // Dükkan “📦 depodan geldi” diye zaten girdiyse iki kez sayılmasın (önce bu sorulur)
+      const dup = sameMoves(s.moves, { type, date, productId: pid, from: depot, to: dest });
+      if (dup.length && !confirm(`Bu gün ${ye(s.placeName(dest))} zaten ${dup.map((x) => `${num(x.qty)} ${s.unitOf(pid)} ${s.productName(pid)} (${x.by ?? '?'} girdi)`).join(', ')} gönderilmiş. Yine de eklensin mi?`)) return;
+    }
+    if (q > cur + 0.0005 && !confirm(`Depoda ${num(cur)} ${s.unitOf(pid)} var, siz ${num(q)} yazdınız. Yine de kaydedilsin mi?`)) return;
     const m: MoveInput = { date, type, productId: pid, qty: round3(q), from: depot };
     if (type === 'sevk' || type === 'transfer') m.to = dest;
     if (type === 'toptan') {

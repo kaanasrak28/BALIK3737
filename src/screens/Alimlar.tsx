@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { take, useNavTick } from '../lib/nav';
 import { deleteMove } from '../data/ops';
 import { useShopData } from '../data/shop';
 import type { Move } from '../data/types';
@@ -20,6 +21,12 @@ export function Alimlar() {
   const [buy, setBuy] = useState<Move | null>(null);
   // Her açılışta bugünden başlar; eski günler şeridin solundaki "Eski gün"den açılır
   const [day, setDay] = useState(s.today);
+  // Hatırlatmadan gelindiyse o gün açılır
+  const tick = useNavTick();
+  useEffect(() => {
+    const r = take('alim');
+    if (r?.day) setDay(r.day);
+  }, [tick]);
   const prodOf = (id: string) => s.cfg.products.find((p) => p.id === id) ?? { id, name: s.productName(id), unit: 'kasa' as const };
 
   const buys = s.moves.filter((m) => m.type === 'alim');

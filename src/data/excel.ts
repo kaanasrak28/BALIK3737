@@ -2,6 +2,7 @@ import { addDays, monthEnd, monthName, weekday } from '../lib/dates';
 import { sum } from '../lib/format';
 import { saveFile } from './backup';
 import { summarize } from './reports';
+import { isIn, isOut } from './shopstock';
 import type { ShopData } from './shop';
 import { store, type Cond } from './store';
 import type { Count, Expense, Move, Payment, Sale } from './types';
@@ -57,10 +58,11 @@ export async function excelReport(s: ShopData, ym: string) {
     [b(t('Tahmini kâr')), { ...b(n(sm.profit))!, color: sm.profit >= 0 ? '#0b7a2a' : '#c0392b' }],
     [t('Tahmini kâr = satış − balık alımı − masraf − personel. Depoda kalan mal hesaba katılmaz.')],
     [],
-    [h('Yer'), h('Nakit'), h('POS'), h('Satış'), h('Masraf'), h('Gelen mal (kasa)'), h('Alım tutarı')],
+    [h('Yer'), h('Nakit'), h('POS'), h('Satış'), h('Masraf'), h('Gelen mal (kasa)'), h('Giden / çöp (kasa)'), h('Alım tutarı')],
     ...shops.map((x) => {
       const ss = sales.filter((y) => y.shopId === x.id);
-      const gelen = moves.filter((m) => m.to === x.id && (m.type === 'alim' || m.type === 'sevk'));
+      const gelen = moves.filter((m) => isIn(m, x.id));
+      const giden = moves.filter((m) => isOut(m, x.id));
       return [
         t(x.pazar ? `${x.name} Pazarı` : x.name),
         n(sum(ss, (y) => y.cash)),
@@ -68,6 +70,7 @@ export async function excelReport(s: ShopData, ym: string) {
         b(n(sum(ss, (y) => y.total))),
         n(sum(expenses.filter((e) => e.shopId === x.id), (e) => e.amount)),
         n(kasa(gelen), QTY),
+        n(kasa(giden) || null, QTY),
         n(sum(gelen.filter((m) => m.type === 'alim'), (m) => m.total ?? 0)),
       ];
     }),
@@ -106,7 +109,7 @@ export async function excelReport(s: ShopData, ym: string) {
     [b(t('Toplam')), t(''), b(n(kasa(buys), QTY)), t('kasa'), t(''), b(n(sum(buys, (m) => m.total ?? 0)))],
   ];
 
-  // ---- Depodan çıkışlar (dükkana / pazara gönderilen, toptan, fire)
+  // ---- Çıkışlar: depodan ya da dükkandan gönderilen, toptan satılan, çöpe atılan
   const outs = byDate(moves.filter((m) => m.type !== 'alim' && m.type !== 'sayim'));
   const cikis: Row[] = [
     [h('Tarih'), h('İşlem'), h('Balık'), h('Miktar'), h('Birim'), h('Nereden'), h('Nereye'), h('Tutar'), h('Giren')],
@@ -144,11 +147,11 @@ export async function excelReport(s: ShopData, ym: string) {
   const { default: writeExcelFile } = await import('write-excel-file/browser');
   const w = (cols: number[]) => cols.map((width) => ({ width }));
   const sheets = [
-    { sheet: 'Özet', data: ozet, columns: w([30, 14, 14, 14, 14, 16, 14]) },
+    { sheet: 'Özet', data: ozet, columns: w([30, 14, 14, 14, 14, 16, 16, 14]) },
     { sheet: 'Günlük satış', data: gunluk, columns: w([12, 11, ...shops.map(() => 13), 14]), stickyRowsCount: 1 },
     { sheet: 'Satışlar', data: satis, columns: w([12, 16, 14, 14, 14, 24, 12]), stickyRowsCount: 1 },
     { sheet: 'Balık alımı', data: alim, columns: w([12, 18, 9, 7, 13, 14, 12, 14, 12]), stickyRowsCount: 1 },
-    { sheet: 'Depodan çıkış', data: cikis, columns: w([12, 16, 18, 9, 7, 14, 14, 13, 12]), stickyRowsCount: 1 },
+    { sheet: 'Çıkışlar', data: cikis, columns: w([12, 16, 18, 9, 7, 14, 14, 13, 12]), stickyRowsCount: 1 },
     { sheet: 'Masraflar', data: masraf, columns: w([12, 16, 16, 14, 30, 12]), stickyRowsCount: 1 },
     { sheet: 'Akşam sayımı', data: sayim, columns: w([12, 16, 18, 12, 7]), stickyRowsCount: 1 },
   ];

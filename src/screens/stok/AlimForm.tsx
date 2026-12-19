@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { addMoves, saveConfig, type MoveInput } from '../../data/ops';
 import { useShop } from '../../data/shop';
 import type { Product } from '../../data/types';
@@ -6,13 +6,15 @@ import { useBackClose } from '../../lib/back';
 import { dayShort, shortDate } from '../../lib/dates';
 import { num, parseNum, round2, round3, tl, toInput } from '../../lib/format';
 import { useLocalState } from '../../lib/local';
-import { fold, titleCase } from '../../lib/text';
+import { de, den, fold, titleCase, ye } from '../../lib/text';
+import { sameMoves } from '../../data/shopstock';
+import { lastBuyText } from './Fiyat';
 import { Chips, DateField, Group, NumInput, Stepper } from '../../ui/bits';
 import { FishPic } from '../../ui/FishPic';
 import { Sheet } from '../../ui/Sheet';
 import { toast } from '../../ui/toast';
 
-type Row = { name: string; qty: string; price: string };
+export type Row = { name: string; qty: string; price: string };
 
 function slug(name: string, taken: Set<string>) {
   const base = fold(name).replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'balik';
@@ -89,12 +91,18 @@ export function AlimForm({ onClose, to: toInit, date: date0 }: { onClose: () => 
       return np.id;
     };
     if (viaDepot) {
+      // Depodan “Dükkana gönder” ile zaten girildiyse iki kez sayılmasın (önce bu sorulur)
+      const dup = rows.flatMap((r) => {
+        const id = s.cfg.products.find((p) => fold(p.name) === fold(r.name))?.id;
+        return id ? sameMoves(s.moves, { type: 'sevk', date, productId: id, from: fromDepot!, to }) : [];
+      });
+      if (dup.length && !confirm(`Bu gün ${den(s.placeName(fromDepot!))} ${ye(s.placeName(to))} zaten gönderilmiş: ${dup.map((x) => `${s.productName(x.productId)} ${num(x.qty)} ${s.unitOf(x.productId)} (${x.by ?? '?'} girdi)`).join(', ')}. Yine de eklensin mi?`)) return;
       // Depoda olandan fazlası yazıldıysa sor
       const over = rows
         .map((r) => ({ r, id: s.cfg.products.find((p) => fold(p.name) === fold(r.name))?.id }))
         .filter((x) => !x.id || parseNum(x.r.qty) > depotQty(x.id) + 0.0005)
         .map((x) => `${x.r.name} (depoda ${num(x.id ? depotQty(x.id) : 0)})`);
-      if (over.length && !confirm(`${s.placeName(fromDepot!)}'da yeterli yok: ${over.join(', ')}. Yine de kaydedilsin mi?`)) return;
+      if (over.length && !confirm(`${de(s.placeName(fromDepot!))} yeterli yok: ${over.join(', ')}. Yine de kaydedilsin mi?`)) return;
     }
     const list: MoveInput[] = rows.map((r) => {
       const q = round3(parseNum(r.qty));
@@ -188,7 +196,7 @@ export function AlimForm({ onClose, to: toInit, date: date0 }: { onClose: () => 
                   <b>{r.name}</b>
                   <div className="tiny muted">
                     {r.qty.replace('.', ',')} {unitFor(r.name)}
-                    {viaDepot ? ` · ${s.placeName(fromDepot!)}'dan` : parseNum(r.price) > 0 ? ` × ${tl(parseNum(r.price))}` : ' · fiyat yok'}
+                    {viaDepot ? ` · ${den(s.placeName(fromDepot!))}` : parseNum(r.price) > 0 ? ` × ${tl(parseNum(r.price))}` : ' · fiyat yok'}
                   </div>
                 </span>
                 <span className="amt">{!viaDepot && tot(r) > 0 ? tl(tot(r)) : ''}</span>
@@ -225,6 +233,11 @@ export function AlimForm({ onClose, to: toInit, date: date0 }: { onClose: () => 
           p={prodOf(pop.name)}
           exists={!!rowOf(pop.name)}
           noPrice={viaDepot}
+          priceHint={(() => {
+            const id = s.cfg.products.find((x) => fold(x.name) === fold(pop.name))?.id;
+            const t = id ? lastBuyText(s.moves, id) : '';
+            return t ? `Son alış: ${t}` : undefined;
+          })()}
           onClose={() => setPop(null)}
           onOk={(r) => {
             put(r);
@@ -241,7 +254,7 @@ export function AlimForm({ onClose, to: toInit, date: date0 }: { onClose: () => 
 }
 
 /** Balığa dokununca açılan küçük pencere: kaç kasa, kasa fiyatı. */
-function QtyPop({ row, p, exists, noPrice, onClose, onOk, onRemove }: { row: Row; p: Product; exists: boolean; noPrice?: boolean; onClose: () => void; onOk: (r: Row) => void; onRemove: () => void }) {
+export function QtyPop({ row, p, exists, noPrice, hint, priceHint, onClose, onOk, onRemove }: { row: Row; p: Product; exists: boolean; noPrice?: boolean; hint?: ReactNode; priceHint?: ReactNode; onClose: () => void; onOk: (r: Row) => void; onRemove: () => void }) {
   useBackClose(onClose);
   const [qty, setQty] = useState(row.qty);
   const [price, setPrice] = useState(row.price);
@@ -263,12 +276,14 @@ function QtyPop({ row, p, exists, noPrice, onClose, onOk, onRemove }: { row: Row
         </div>
         <div className="tiny muted">Kaç {u}?</div>
         <Stepper value={qty} onChange={setQty} />
+        {hint && <div className="tiny muted" style={{ marginTop: 4 }}>{hint}</div>}
         {!noPrice && (
           <>
             <div className="tiny muted" style={{ marginTop: 10 }}>
               {u === 'adet' ? 'Tane' : 'Kasa'} fiyatı (₺)
             </div>
             <NumInput money value={price} onChange={setPrice} />
+            {priceHint && <div className="tiny muted" style={{ marginTop: 4 }}>{priceHint}</div>}
           </>
         )}
         {!noPrice && q > 0 && pr > 0 && (

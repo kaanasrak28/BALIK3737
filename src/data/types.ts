@@ -39,6 +39,8 @@ export type Sale = Meta & {
   total: number;
   lines?: SaleLine[];
   note?: string;
+  /** Dükkan o gün kapalıydı (hatırlatmada “Kapalıydı” denince, tutar 0) */
+  closed?: boolean;
 };
 
 export type Expense = Meta & { date: string; shopId: string; cat: string; amount: number; note?: string };
@@ -46,9 +48,9 @@ export type Expense = Meta & { date: string; shopId: string; cat: string; amount
 /**
  * Stok hareketleri:
  *  alim     – Hal'den alım (to: depo ya da dükkan, source: nereden alındı)
- *  sevk     – Depodan dükkana (from: depo, to: dükkan)
+ *  sevk     – Dükkana / pazara gönderim (from: depo ya da başka dükkan, to: dükkan)
  *  transfer – Depolar arası (from, to: depo)
- *  fire     – Fire / bozulan mal (from: depo)
+ *  fire     – Fire / bozulan, çöpe atılan mal (from: depo ya da dükkan)
  *  toptan   – Depodan toptan satış (from: depo, total: alınan para)
  *  sayim    – Sayım düzeltmesi (to: depo, qty: fark, counted: sayılan)
  */
@@ -96,9 +98,9 @@ export const PAY_KINDS: { id: PayKind; label: string }[] = [
 
 export const MOVE_TYPES: { id: MoveType; label: string; short: string }[] = [
   { id: 'alim', label: "Mal alımı (Hal'den)", short: 'Alım' },
-  { id: 'sevk', label: 'Dükkana sevk', short: 'Sevk' },
+  { id: 'sevk', label: 'Gönderim (dükkan / pazar)', short: 'Gönderim' },
   { id: 'transfer', label: 'Depolar arası', short: 'Transfer' },
-  { id: 'fire', label: 'Fire / bozulan', short: 'Fire' },
+  { id: 'fire', label: 'Fire / çöpe atılan', short: 'Fire' },
   { id: 'toptan', label: 'Depodan toptan satış', short: 'Toptan' },
   { id: 'sayim', label: 'Sayım düzeltmesi', short: 'Sayım' },
 ];

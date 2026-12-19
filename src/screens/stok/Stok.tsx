@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { addMove, stockId } from '../../data/ops';
 import { useShopData } from '../../data/shop';
 import type { Move } from '../../data/types';
-import { dayLabel } from '../../lib/dates';
+import { addDays, dayLabel, diffDays } from '../../lib/dates';
 import { useLocalState } from '../../lib/local';
 import { num, parseNum, round3, sum, tl } from '../../lib/format';
 import { Empty, Group, Seg, Stepper } from '../../ui/bits';
@@ -13,15 +13,16 @@ import { AlimForm } from './AlimForm';
 import { MoveEdit } from './MoveEdit';
 import { deleteMove } from '../../data/ops';
 import { CikisForm } from './CikisForm';
+import { FiyatGecmisi } from './Fiyat';
 
 type Form = { kind: 'alim' } | { kind: 'cikis'; productId?: string };
 
-export function Stok() {
+export function Stok({ openFish }: { openFish?: string } = {}) {
   const s = useShopData();
   const [depotPref, setDepot] = useLocalState<string>('stok-depo', s.cfg.depots[0]?.id ?? '');
   const depot = s.cfg.depots.some((d) => d.id === depotPref) ? depotPref : (s.cfg.depots[0]?.id ?? '');
   const [form, setForm] = useState<Form | null>(null);
-  const [fish, setFish] = useState<string | null>(null);
+  const [fish, setFish] = useState<string | null>(openFish ?? null);
   const [editMove, setEditMove] = useState<Move | null>(null);
 
   const items = useMemo(
@@ -32,6 +33,26 @@ export function Stok() {
         .sort((a, b) => a.name.localeCompare(b.name, 'tr')),
     [s, depot],
   );
+  // Azalan: sabit bir sayı yok. Son günlerde (en çok 7 gün) depodan günde ortalama ne kadar
+  // çıktıysa (dükkana / pazara / toptan), depoda ondan az kalan balık “Azaldı” olur.
+  const perDay = useMemo(() => {
+    const own = s.moves.filter((m) => (m.from === depot || m.to === depot) && m.date < s.today);
+    const first = own.reduce((a, m) => (m.date < a ? m.date : a), s.today);
+    const span = Math.min(7, diffDays(first, s.today));
+    const out = new Map<string, number>();
+    if (span <= 0) return out;
+    const start = addDays(s.today, -span);
+    for (const m of own)
+      if (m.from === depot && m.date >= start && (m.type === 'sevk' || m.type === 'toptan' || m.type === 'transfer'))
+        out.set(m.productId, (out.get(m.productId) ?? 0) + m.qty / span);
+    return out;
+  }, [s.moves, s.today, depot]);
+  const isLow = (pid: string, qty: number) => qty > 0 && (perDay.get(pid) ?? 0) > qty;
+  // Biten: son günlerde gidiyordu ama depoda kalmadı
+  const biten = [...perDay.keys()]
+    .filter((pid) => (s.stockNow.find((x) => x.depotId === depot && x.productId === pid)?.qty ?? 0) <= 0.0005)
+    .filter((pid) => (s.stockNow.find((x) => x.depotId === depot && x.productId === pid)?.qty ?? 0) >= -0.0005)
+    .sort((a, b) => (perDay.get(b) ?? 0) - (perDay.get(a) ?? 0));
   const totalKasa = sum(items.filter((x) => x.qty > 0 && x.unit === 'kasa'), (x) => x.qty);
   const totalAdet = sum(items.filter((x) => x.qty > 0 && x.unit === 'adet'), (x) => x.qty);
   // Bugün depoya giren ve çıkan
@@ -77,13 +98,17 @@ export function Stok() {
         ) : (
           <div className="fishgrid stockgrid">
             {items.map((x) => (
-              <button key={x.id} type="button" className={`fishtile${x.qty < 0 ? ' neg' : x.qty <= 2 && x.unit === 'kasa' ? ' low' : ''}`} onClick={() => setFish(x.productId)}>
+              <button key={x.id} type="button" className={`fishtile${x.qty < 0 ? ' neg' : isLow(x.productId, x.qty) ? ' low' : ''}`} onClick={() => setFish(x.productId)}>
                 <FishPic p={prodOf(x.productId)} />
                 <div className="nm">{x.name}</div>
                 <div className="qt">
                   {num(x.qty)} <small>{x.unit}</small>
                 </div>
-                {x.qty < 0 ? <div className="fr warn-ink">Sayım gerekli</div> : x.qty <= 2 && x.unit === 'kasa' ? <div className="fr warn-ink">Azaldı</div> : null}
+                {x.qty < 0 ? (
+                  <div className="fr warn-ink">Sayım gerekli</div>
+                ) : isLow(x.productId, x.qty) ? (
+                  <div className="fr warn-ink">Azaldı · günde ~{num(Math.round((perDay.get(x.productId) ?? 0) * 10) / 10)} gidiyor</div>
+                ) : null}
               </button>
             ))}
           </div>
@@ -92,7 +117,22 @@ export function Stok() {
           <span>Bugün giren: <b>{todayIn}</b></span>
           <span>Bugün çıkan: <b>{todayOut}</b></span>
         </div>
-        <p className="tiny muted" style={{ margin: '8px 0 0' }}>Balığa dokunun: sayım düzeltme ve geçmiş. 2 ve altı “Azaldı” diye işaretlenir.</p>
+        {biten.length > 0 && (
+          <div className="small warn-ink biten">
+            Biten:{' '}
+            {biten.map((pid, i) => (
+              <span key={pid}>
+                {i > 0 ? ', ' : ''}
+                <button type="button" className="linkbtn" onClick={() => setFish(pid)}>
+                  {s.productName(pid)}
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
+        <p className="tiny muted" style={{ margin: '8px 0 0' }}>
+          Balığa dokunun: sayım düzeltme, geçmiş ve fiyatlar. “Azaldı”: son günlerde depodan günde ne kadar gittiyse ondan azı kaldı.
+        </p>
       </div>
 
       {gelecek.length > 0 && (
@@ -148,6 +188,7 @@ function FishSheet({ depot, productId, onClose, onOut }: { depot: string; produc
   const cur = s.stockNow.find((x) => x.id === stockId(depot, productId))?.qty ?? 0;
   const [count, setCount] = useState(String(round3(Math.max(cur, 0))).replace('.', ','));
   const [edit, setEdit] = useState<Move | null>(null);
+  const [fiyat, setFiyat] = useState(false);
   const u = s.unitOf(productId);
   const setTo = (c: number, msg: string) => {
     const d = round3(c - cur);
@@ -232,7 +273,11 @@ function FishSheet({ depot, productId, onClose, onOut }: { depot: string; produc
         </ul>
       )}
       {hist.length > 0 && <p className="tiny muted">Yanlış girilen harekete dokunun: düzeltin ya da silin.</p>}
+      <button type="button" className="btn block ghost small pricelink" onClick={() => setFiyat(true)}>
+        📈 Fiyat geçmişi
+      </button>
       {edit && <MoveEdit m={edit} onClose={() => setEdit(null)} />}
+      {fiyat && <FiyatGecmisi productId={productId} onClose={() => setFiyat(false)} />}
     </Sheet>
   );
 }

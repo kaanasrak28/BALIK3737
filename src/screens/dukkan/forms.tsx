@@ -35,7 +35,7 @@ export function SaleForm({ prev, onClose, shop, day }: { prev: Sale | null; onCl
   const [card, setCard] = useState(toInput(prev?.card));
   const [transfer, setTransfer] = useState(toInput(prev?.transfer));
   const [credit, setCredit] = useState(toInput(prev?.credit));
-  const [note, setNote] = useState(prev?.note ?? '');
+  const [note, setNote] = useState(prev?.closed ? '' : (prev?.note ?? ''));
   const [lines, setLines] = useState(
     (prev?.lines ?? []).map((l) => ({ productId: l.productId, qty: toInput(l.qty), amount: toInput(l.amount) })),
   );
@@ -55,7 +55,7 @@ export function SaleForm({ prev, onClose, shop, day }: { prev: Sale | null; onCl
     if (ls.some((l) => !okNum(l.qty) || !okNum(l.amount))) return setErr('Ürün satırlarındaki sayıları kontrol edin.');
     // Dükkan sekmesinde her gün için tek satış kaydı var: aynı gün tekrar girilirse o kayıt düzeltilir
     const same = prev ? null : (s.sales.find((x) => x.shopId === shopId && x.date === date) ?? null);
-    if (same && !confirm(`${s.shopName(shopId)} için bu günün satışı zaten girilmiş (${tl(same.total)}). Yeni tutarla değiştirilsin mi?`)) return;
+    if (same && !confirm(same.closed ? `${s.shopName(shopId)} bu gün “kapalı” diye işaretlenmiş. Satış girilsin mi?` : `${s.shopName(shopId)} için bu günün satışı zaten girilmiş (${tl(same.total)}). Yeni tutarla değiştirilsin mi?`)) return;
     saveSale(me, prev ?? same, {
       date,
       shopId,

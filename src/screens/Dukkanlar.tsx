@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { removeDoc, saveConfig, saveCount, saveSale } from '../data/ops';
 import { useShop, useShopData } from '../data/shop';
 import { PAY_KINDS, type Count, type Expense, type Move, type Payment, type Sale } from '../data/types';
@@ -17,8 +17,11 @@ import { ExpenseForm, PaymentForm } from './dukkan/forms';
 import { Stok } from './stok/Stok';
 import { AlimForm } from './stok/AlimForm';
 import { FishPic } from '../ui/FishPic';
+import { isIn, isOut, shopFlow } from '../data/shopstock';
+import { take, useNavTick, type Sub } from '../lib/nav';
+import { GonderForm } from './dukkan/Gonder';
+import { Hatirlatmalar } from './Hatirlatma';
 
-type Sub = 'satis' | 'mal' | 'depo' | 'masraf';
 const ANA = 'ana-depo';
 const PAZAR = 'pazarlar';
 const DEFAULT_PHOTO: Record<string, string> = { sanayi: 'shops/sanayi.jpg', cadde: 'shops/cadde.jpg', pazarlar: 'shops/pazarlar.jpg' };
@@ -38,10 +41,28 @@ export function Dukkanlar() {
   const [subPref, setSub] = useLocalState<Sub>('dk-sub2', 'mal');
   const sub: Sub = ['satis', 'mal', 'depo', 'masraf'].includes(subPref) ? subPref : 'mal';
   const [rapor, setRapor] = useState(false);
+  // Hatırlatmaya dokununca: ilgili dükkan, sekme ve gün açılır
+  const tick = useNavTick();
+  const [jump, setJump] = useState<{ n: number; day?: string; fish?: string } | null>(null);
+  useEffect(() => {
+    const r = take('dukkan');
+    if (!r) return;
+    if (r.place === ANA) setShop(ANA);
+    else if (r.place && pazarlar.some((x) => x.id === r.place)) {
+      setPazar(r.place);
+      setShop(PAZAR);
+    } else if (r.place) setShop(r.place);
+    if (r.sub) setSub(r.sub);
+    setJump({ n: Date.now(), day: r.day, fish: r.fish });
+    window.scrollTo(0, 0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tick]);
   if (!shop) return <Empty>Ayarlar'dan dükkan ekleyin.</Empty>;
+  const k = jump?.n ?? 0;
 
   return (
     <div>
+      <Hatirlatmalar />
       <div className="subtabs">
         <Seg
           options={[
@@ -63,14 +84,14 @@ export function Dukkanlar() {
         </div>
       )}
       {isAna ? (
-        <Stok />
+        <Stok key={k} openFish={jump?.fish} />
       ) : (
         <>
           <ShopHero id={shop.id} />
           <div className="subtabs nostick">
             <Seg
               options={[
-                { id: 'mal' as Sub, label: '🐟 Gelen' },
+                { id: 'mal' as Sub, label: '🐟 Mal' },
                 { id: 'depo' as Sub, label: '❄️ Depo' },
                 { id: 'satis' as Sub, label: '💵 Satış' },
                 { id: 'masraf' as Sub, label: '🧾 Masraf' },
@@ -79,10 +100,10 @@ export function Dukkanlar() {
               onChange={setSub}
             />
           </div>
-          {sub === 'mal' && <GelenMal shopId={shop.id} />}
-          {sub === 'depo' && <DepoSayim shopId={shop.id} />}
-          {sub === 'satis' && <Satislar shopId={shop.id} />}
-          {sub === 'masraf' && <Masraflar shopId={shop.id} />}
+          {sub === 'mal' && <GelenMal key={k} shopId={shop.id} initDay={jump?.day} />}
+          {sub === 'depo' && <DepoSayim key={k} shopId={shop.id} initDay={jump?.day} />}
+          {sub === 'satis' && <Satislar key={k} shopId={shop.id} initDay={jump?.day} />}
+          {sub === 'masraf' && <Masraflar key={k} shopId={shop.id} initDay={jump?.day} />}
         </>
       )}
 
@@ -146,10 +167,10 @@ function ShopHero({ id }: { id: string }) {
   );
 }
 
-function Satislar({ shopId }: { shopId: string }) {
+function Satislar({ shopId, initDay }: { shopId: string; initDay?: string }) {
   const s = useShop();
   const days = useMemo(() => Array.from({ length: DAYS }, (_, i) => addDays(s.today, -i)), [s.today]);
-  const [day, setDay] = useState(s.today);
+  const [day, setDay] = useState(initDay ?? s.today);
   const mine = s.sales.filter((x) => x.shopId === shopId);
   const of = (d: string) => mine.filter((x) => x.date === d);
   return (
@@ -165,13 +186,14 @@ function Satislar({ shopId }: { shopId: string }) {
         <ul className="list">
           {days.slice(0, 7).map((d) => {
             const xs = of(d);
+            const kapali = xs.length > 0 && xs.every((x) => x.closed);
             return (
               <li key={d} className="tap" onClick={() => setDay(d)}>
                 <span className="grow">{dayShort(d, s.today)} <span className="muted small">{shortDate(d)}</span></span>
                 <span className="small muted num">
-                  {xs.length ? `${tl(sum(xs, (x) => x.cash))} · ${tl(sum(xs, (x) => x.card))}` : '—'}
+                  {kapali ? 'Kapalı' : xs.length ? `${tl(sum(xs, (x) => x.cash))} · ${tl(sum(xs, (x) => x.card))}` : '—'}
                 </span>
-                <span className="amt">{xs.length ? tl(sum(xs, (x) => x.total)) : ''}</span>
+                <span className="amt">{xs.length && !kapali ? tl(sum(xs, (x) => x.total)) : ''}</span>
               </li>
             );
           })}
@@ -188,6 +210,8 @@ function Satislar({ shopId }: { shopId: string }) {
 function SaleDay({ shopId, day, list }: { shopId: string; day: string; list: Sale[] }) {
   const s = useShop();
   const prev = list[0] ?? null;
+  // Hatırlatmada “Kapalıydı” denmiş gün
+  const kapali = !!prev?.closed && list.length === 1;
   const [cash, setCash] = useState(toInput(prev?.cash));
   const [card, setCard] = useState(toInput(prev?.card));
   const c = parseNum(cash);
@@ -200,7 +224,7 @@ function SaleDay({ shopId, day, list }: { shopId: string; day: string; list: Sal
     if (bad) return toast('Tutarı kontrol edin. Örnek: 12500');
     if (!prev && !(total > 0)) return toast('Nakit ya da POS tutarı girin');
     if (prev && !(total > 0)) {
-      if (!confirm(`${longDate(day)} satışı (${tl(sum(list, (x) => x.total))}) silinsin mi?`)) return;
+      if (!confirm(kapali ? `${longDate(day)} için “kapalı” işareti kaldırılsın mı?` : `${longDate(day)} satışı (${tl(sum(list, (x) => x.total))}) silinsin mi?`)) return;
       for (const x of list) removeDoc('sales', x.id);
       setCash('');
       setCard('');
@@ -216,7 +240,7 @@ function SaleDay({ shopId, day, list }: { shopId: string; day: string; list: Sal
       credit: 0,
       total,
       lines: prev?.lines,
-      note: prev?.note ?? '',
+      note: kapali ? '' : (prev?.note ?? ''),
     });
     toast(`${longDate(day)}: ${tl(total)} kaydedildi`);
   };
@@ -237,8 +261,24 @@ function SaleDay({ shopId, day, list }: { shopId: string; day: string; list: Sal
         <span className="b">Toplam</span>
         <span className="hero">{Number.isNaN(total) ? '—' : tl(total)}</span>
       </div>
+      {kapali && (
+        <div className="card tint small" style={{ margin: '0 0 10px' }}>
+          🔒 Bu gün <b>kapalı / satış yok</b> diye işaretlendi. Satış olduysa tutarı yazıp kaydedin.{' '}
+          <button
+            type="button"
+            className="linkbtn"
+            onClick={() => {
+              if (!confirm('“Kapalı” işareti kaldırılsın mı?')) return;
+              removeDoc('sales', prev!.id);
+              toast('İşaret kaldırıldı');
+            }}
+          >
+            İşareti kaldır
+          </button>
+        </div>
+      )}
       <button className="btn primary block" disabled={!changed} onClick={save}>
-        {prev ? (changed ? 'Değişikliği kaydet' : '✓ Kaydedildi') : 'Kaydet'}
+        {prev ? (changed ? 'Değişikliği kaydet' : kapali ? '🔒 Kapalı' : '✓ Kaydedildi') : 'Kaydet'}
       </button>
       {prev && (
         <div className="tiny muted" style={{ marginTop: 8 }}>
@@ -250,58 +290,51 @@ function SaleDay({ shopId, day, list }: { shopId: string; day: string; list: Sal
   );
 }
 
-function GelenMal({ shopId }: { shopId: string }) {
+function GelenMal({ shopId, initDay }: { shopId: string; initDay?: string }) {
   const s = useShop();
-  const [day, setDay] = useState(s.today);
+  const [day, setDay] = useState(initDay ?? s.today);
   const [add, setAdd] = useState(false);
+  const [out, setOut] = useState(false);
   const [pickList, setPickList] = useState<Move[] | null>(null);
   const [edit, setEdit] = useState<Move | null>(null);
-  const mine = s.moves.filter((m) => m.to === shopId && (m.type === 'sevk' || m.type === 'alim'));
+  const mine = s.moves.filter((m) => isIn(m, shopId));
+  const gone = s.moves.filter((m) => isOut(m, shopId));
   const of = (d: string) => mine.filter((m) => m.date === d);
+  const outOf = (d: string) => gone.filter((m) => m.date === d);
   const list = of(day);
-  // Aynı balık tek kare: o gün bu dükkana toplam kaç kasa indi
-  const tiles = useMemo(() => {
-    const m = new Map<string, Move[]>();
-    for (const x of list) m.set(x.productId, [...(m.get(x.productId) ?? []), x]);
-    return [...m.entries()].map(([pid, xs]) => ({ pid, xs, qty: round2(sum(xs, (x) => x.qty)) })).sort((a, b) => b.qty - a.qty);
-  }, [list]);
-  const from = (m: Move) => (m.type === 'sevk' ? s.placeName(m.from) : (m.source ?? 'Hal'));
+  const outList = outOf(day);
+  const from = (m: Move) => (m.type === 'alim' ? (m.source ?? 'Hal') : s.placeName(m.from));
+  const to = (m: Move) => (m.type === 'fire' ? '🗑️ çöp' : `→ ${s.placeName(m.to)}`);
+  const pick = (xs: Move[]) => (xs.length === 1 ? setEdit(xs[0]) : setPickList(xs));
   return (
     <div>
-      <div style={{ margin: '10px 12px 0' }}>
-        <button className="btn primary block big" onClick={() => setAdd(true)}>
-          ➕ Mal ekle
+      <div className="bigbtns">
+        <button className="btn primary big" onClick={() => setAdd(true)}>
+          <span className="e">➕</span> Mal ekle
+        </button>
+        <button className="btn big" onClick={() => setOut(true)}>
+          <span className="e">📤</span> Gönder{"\u00a0"}/ çöpe{"\u00a0"}at
         </button>
       </div>
-      <DayTabs ahead={4} value={day} onChange={setDay} mark={(d) => of(d).length > 0} />
+      <DayTabs ahead={4} value={day} onChange={setDay} mark={(d) => of(d).length > 0 || outOf(d).length > 0} />
       <div className="row between" style={{ margin: '12px 16px 4px' }}>
         <b>{longDate(day)}</b>
         {sum(list, (m) => m.total ?? 0) > 0 && <span className="total-pill">{tl(sum(list, (m) => m.total ?? 0))}</span>}
       </div>
-      {tiles.length === 0 && <Empty>Bu gün bu dükkana mal inmedi.</Empty>}
-      <div className="fishgrid">
-        {tiles.map((t) => {
-          const p = s.cfg.products.find((x) => x.id === t.pid) ?? { id: t.pid, name: s.productName(t.pid), unit: 'kasa' as const };
-          return (
-            <button key={t.pid} type="button" className="fishtile" onClick={() => (t.xs.length === 1 ? setEdit(t.xs[0]) : setPickList(t.xs))}>
-              <FishPic p={p} />
-              <span className="editmark">✏️</span>
-              <div className="nm">{p.name}</div>
-              <div className="qt">
-                {String(t.qty).replace('.', ',')} <small>{s.unitOf(t.pid)}</small>
-              </div>
-              <div className="fr">
-                {[...new Set(t.xs.map(from))].join(', ')}
-                {t.xs.some((x) => x.price) ? ` · ${tl(t.xs.find((x) => x.price)!.price!)}/${s.unitOf(t.pid)}` : ''}
-              </div>
-            </button>
-          );
-        })}
-      </div>
+      {list.length === 0 && outList.length === 0 && <Empty>Bu gün buraya mal gelmedi, buradan mal çıkmadı.</Empty>}
+      {list.length > 0 && outList.length > 0 && <h3 className="sechead">🐟 Gelen</h3>}
+      <MoveTiles moves={list} label={from} onPick={pick} />
+      {outList.length > 0 && (
+        <>
+          <h3 className="sechead">📤 Giden</h3>
+          <MoveTiles moves={outList} label={to} onPick={pick} out />
+        </>
+      )}
       <p className="tiny muted" style={{ margin: '8px 16px 0' }}>
-        Depodan “Dükkana gönder” ile gönderilen mal burada kendiliğinden görünür, tekrar girmeyin. Yanlış girilen malı düzeltmek ya da silmek için balığa dokunun.
+        Depodan ya da başka dükkandan / pazardan gönderilen mal burada kendiliğinden görünür, tekrar girmeyin. Kalan malı başka yere göndermek ya da çöpe atmak için “Gönder / çöpe at”. Düzeltmek ya da silmek için balığa dokunun.
       </p>
       {add && <AlimForm to={shopId} date={day} onClose={() => setAdd(false)} />}
+      {out && <GonderForm shopId={shopId} date={day} onClose={() => setOut(false)} />}
       {pickList && (
         <MoveList
           moves={pickList}
@@ -317,9 +350,42 @@ function GelenMal({ shopId }: { shopId: string }) {
   );
 }
 
-function Masraflar({ shopId }: { shopId: string }) {
+/** Aynı balık tek kare: o gün toplam kaç kasa geldi / gitti */
+function MoveTiles({ moves, label, onPick, out }: { moves: Move[]; label: (m: Move) => string; onPick: (xs: Move[]) => void; out?: boolean }) {
   const s = useShop();
-  const [day, setDay] = useState(s.today);
+  const tiles = useMemo(() => {
+    const m = new Map<string, Move[]>();
+    for (const x of moves) m.set(x.productId, [...(m.get(x.productId) ?? []), x]);
+    return [...m.entries()].map(([pid, xs]) => ({ pid, xs, qty: round2(sum(xs, (x) => x.qty)) })).sort((a, b) => b.qty - a.qty);
+  }, [moves]);
+  if (!tiles.length) return null;
+  return (
+    <div className="fishgrid">
+      {tiles.map((t) => {
+        const p = s.cfg.products.find((x) => x.id === t.pid) ?? { id: t.pid, name: s.productName(t.pid), unit: 'kasa' as const };
+        return (
+          <button key={t.pid} type="button" className={`fishtile${out ? ' outtile' : ''}`} onClick={() => onPick(t.xs)}>
+            <FishPic p={p} />
+            <span className="editmark">✏️</span>
+            <div className="nm">{p.name}</div>
+            <div className="qt">
+              {out ? '−' : ''}
+              {String(t.qty).replace('.', ',')} <small>{s.unitOf(t.pid)}</small>
+            </div>
+            <div className="fr">
+              {[...new Set(t.xs.map(label))].join(', ')}
+              {t.xs.some((x) => x.price) ? ` · ${tl(t.xs.find((x) => x.price)!.price!)}/${s.unitOf(t.pid)}` : ''}
+            </div>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function Masraflar({ shopId, initDay }: { shopId: string; initDay?: string }) {
+  const s = useShop();
+  const [day, setDay] = useState(initDay ?? s.today);
   const [form, setForm] = useState<{ k: 'exp'; prev: Expense | null; cat?: string } | { k: 'pay'; prev: Payment | null } | null>(null);
   // Eski personel ödemesi kayıtları (personel listesiyle girilmiş olanlar) da gösterilir
   const empIds = new Set(s.employees.filter((e) => !e.shopId || e.shopId === shopId).map((e) => e.id));
@@ -381,9 +447,9 @@ function Masraflar({ shopId }: { shopId: string }) {
 }
 
 /** Dükkanın soğuk hava deposu: akşam ne kaldığı sayılır; satılan = önceki sayım + gelen − kalan. */
-function DepoSayim({ shopId }: { shopId: string }) {
+function DepoSayim({ shopId, initDay }: { shopId: string; initDay?: string }) {
   const s = useShop();
-  const [day, setDay] = useState(s.today);
+  const [day, setDay] = useState(initDay ?? s.today);
   const mine = s.counts.filter((c) => c.shopId === shopId);
   const cur = mine.find((c) => c.date === day) ?? null;
   return (
@@ -396,15 +462,8 @@ function DepoSayim({ shopId }: { shopId: string }) {
 
 function SayimDay({ shopId, day, cur, counts }: { shopId: string; day: string; cur: Count | null; counts: Count[] }) {
   const s = useShop();
-  const prev = counts.filter((c) => c.date < day).sort((a, b) => b.date.localeCompare(a.date))[0] ?? null;
-  // Önceki sayımdan bu yana (yoksa yalnız bu gün) dükkana gelen mal
-  const gelen = useMemo(() => {
-    const m = new Map<string, number>();
-    for (const x of s.moves)
-      if (x.to === shopId && (x.type === 'alim' || x.type === 'sevk') && x.date <= day && (prev ? x.date > prev.date : x.date === day))
-        m.set(x.productId, round3((m.get(x.productId) ?? 0) + x.qty));
-    return m;
-  }, [s.moves, shopId, day, prev]);
+  // Önceki sayımdan bu yana (yoksa yalnız bu gün) gelen ve giden (başka yere gönderilen, çöpe atılan) mal
+  const { prev, gelen, giden } = useMemo(() => shopFlow(s.moves, counts, shopId, day), [s.moves, counts, shopId, day]);
   // Elle değiştirilen sayılar. Değiştirilmeyen: kayıtlı sayım, yoksa önceki + gelen (sabah gelen depoya kendiliğinden eklenir).
   const [vals, setVals] = useState<Record<string, string>>({});
   const [extra, setExtra] = useState<string[]>([]);
@@ -413,6 +472,7 @@ function SayimDay({ shopId, day, cur, counts }: { shopId: string; day: string; c
     ...new Set([
       ...Object.entries(prev?.items ?? {}).filter(([, v]) => v > 0).map(([k]) => k),
       ...gelen.keys(),
+      ...giden.keys(),
       ...Object.keys(cur?.items ?? {}),
       ...extra,
     ]),
@@ -422,9 +482,10 @@ function SayimDay({ shopId, day, cur, counts }: { shopId: string; day: string; c
     .map((id) => {
       const once = prev?.items[id] ?? 0;
       const g = gelen.get(id) ?? 0;
-      const v = vals[id] ?? (cur ? (cur.items[id] != null ? toInput(cur.items[id]) : '') : toInput(round3(once + g)));
+      const out = giden.get(id) ?? 0;
+      const v = vals[id] ?? (cur ? (cur.items[id] != null ? toInput(cur.items[id]) : '') : toInput(Math.max(0, round3(once + g - out))));
       const kalan = v.trim() ? parseNum(v) : NaN;
-      return { id, p: prodOf(id), once, g, v, kalan, satilan: Number.isFinite(kalan) ? round3(once + g - kalan) : NaN };
+      return { id, p: prodOf(id), once, g, out, v, kalan, satilan: Number.isFinite(kalan) ? round3(once + g - out - kalan) : NaN };
     })
     .sort((a, b) => s.cfg.products.findIndex((p) => p.id === a.id) - s.cfg.products.findIndex((p) => p.id === b.id));
   const items: Record<string, number> = {};
@@ -457,7 +518,7 @@ function SayimDay({ shopId, day, cur, counts }: { shopId: string; day: string; c
         {soldText && <span className="total-pill">Satılan ≈ {soldText}</span>}
       </div>
       <p className="tiny muted" style={{ margin: '4px 0 8px' }}>
-        Sabah gelen mal depoya kendiliğinden eklenir. Akşam kalanı sayıp düzeltin, “Kaydet”e basın; satılan kendiliğinden hesaplanır.
+        Gelen mal depoya kendiliğinden eklenir; başka yere gönderilen ya da çöpe atılan düşülür. Akşam kalanı sayıp düzeltin, “Kaydet”e basın; satılan kendiliğinden hesaplanır.
       </p>
       {rows.length === 0 && <Empty>Bu gün için gelen mal ya da önceki sayım yok. Aşağıdan balık ekleyin.</Empty>}
       <ul className="list cntlist">
@@ -468,6 +529,7 @@ function SayimDay({ shopId, day, cur, counts }: { shopId: string; day: string; c
               <b>{r.p.name}</b>
               <div className="tiny muted">
                 {r.once > 0 ? `${onceLabel} ${num(r.once)} + ` : ''}Gelen {num(r.g)}
+                {r.out > 0 ? ` − Giden ${num(r.out)}` : ''}
               </div>
               <div className="row" style={{ gap: 8, marginTop: 6, alignItems: 'center' }}>
                 <span className="tiny muted">Depoda:</span>
