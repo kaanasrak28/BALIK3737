@@ -7,10 +7,9 @@ service cloud.firestore {
   match /databases/{database}/documents {
     function aileden() {
       return request.auth != null && request.auth.token.email in [
-        'baba@ornek.com',
-        'abi1@ornek.com',
-        'abi2@ornek.com',
-        'ben@ornek.com'
+        'kaan@balikci.com',
+        'burak@balikci.com',
+        'ugur@balikci.com'
       ];
     }
     match /{belge=**} {
