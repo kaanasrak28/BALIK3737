@@ -9,6 +9,19 @@ import { toast } from '../ui/toast';
 const isAndroid = /Android/i.test(navigator.userAgent);
 const KEY = 'balikci:kanal';
 
+/** Duyuruda boy/çeşit ayrımı yapılmaz: bu balıklar tek ad altında birleşir (yalnızca bu sekmede). */
+const GROUP: Record<string, { id: string; name: string }> = {
+  mezgit: { id: 'mezgit', name: 'Mezgit' },
+  'mezgit-ince': { id: 'mezgit', name: 'Mezgit' },
+  barbunya: { id: 'barbunya', name: 'Barbun' },
+  'barbun-ince': { id: 'barbunya', name: 'Barbun' },
+  levrek: { id: 'levrek', name: 'Levrek çeşitleri' },
+  'levrek-46': { id: 'levrek', name: 'Levrek çeşitleri' },
+  cipura: { id: 'cipura', name: 'Çupra çeşitleri' },
+  'cipura-46': { id: 'cipura', name: 'Çupra çeşitleri' },
+};
+const gid = (id: string) => GROUP[id]?.id ?? id;
+
 /** Yapıştırılan metnin içinden kanal kodunu bulur ("… takip edin: https://whatsapp.com/channel/XYZ" de olur). */
 function chanCode(text: string) {
   return /whatsapp\.com\/channel\/([A-Za-z0-9_-]+)/i.exec(text)?.[1];
@@ -38,13 +51,22 @@ export function WhatsApp() {
   const s = useShopData();
   // Bugün alınan ya da dükkanlara inen balıklar kendiliğinden seçili gelir
   const todays = useMemo(
-    () => [...new Set(s.moves.filter((m) => m.date === s.today && (m.type === 'alim' || m.type === 'sevk') && m.productId !== 'hamsi-sok').map((m) => m.productId))],
+    () => [...new Set(s.moves.filter((m) => m.date === s.today && (m.type === 'alim' || m.type === 'sevk') && m.productId !== 'hamsi-sok').map((m) => gid(m.productId)))],
     [s.moves, s.today],
   );
   // Sekmeye her girişte boş başlar; istenirse bugün gelenler tek dokunuşla seçilir
   const [sel, setPicked] = useState<string[]>([]);
   // Şoklu hamsi duyuruya konmaz (müşteriler sevmiyor); diğer yerlerde durur
-  const products = s.cfg.products.filter((p) => !p.hidden && p.id !== 'hamsi-sok');
+  const products = useMemo(() => {
+    const out: { id: string; name: string; p: (typeof s.cfg.products)[number] }[] = [];
+    for (const p of s.cfg.products) {
+      if (p.hidden || p.id === 'hamsi-sok') continue;
+      const g = GROUP[p.id];
+      const id = g?.id ?? p.id;
+      if (!out.some((x) => x.id === id)) out.push({ id, name: g?.name ?? p.name, p });
+    }
+    return out;
+  }, [s.cfg.products]);
   const toggle = (id: string) => setPicked(sel.includes(id) ? sel.filter((x) => x !== id) : [...sel, id]);
   const names = products.filter((p) => sel.includes(p.id)).map((p) => p.name);
   const shops = s.cfg.shops.filter((x) => !x.pazar && fold(x.name) !== 'pazarlar').map((x) => x.name).join(' ve ');
@@ -145,7 +167,7 @@ export function WhatsApp() {
         <div className="fishchips fishpick">
           {products.map((p) => (
             <button key={p.id} type="button" className={sel.includes(p.id) ? 'on' : ''} onClick={() => { toggle(p.id); setText(null); }}>
-              <FishPic p={p} />
+              <FishPic p={p.p} />
               <span>{p.name}</span>
               {sel.includes(p.id) && <em className="badge">✓</em>}
             </button>
