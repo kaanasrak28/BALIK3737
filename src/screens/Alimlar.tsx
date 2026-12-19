@@ -19,7 +19,7 @@ export function Alimlar() {
   const s = useShopData();
   const [add, setAdd] = useState(false);
   const [buy, setBuy] = useState<Move | null>(null);
-  const days = useMemo(() => Array.from({ length: DAYS }, (_, i) => addDays(s.today, -i)), [s.today]);
+  const days = useMemo(() => Array.from({ length: DAYS + 1 }, (_, i) => addDays(s.today, 1 - i)), [s.today]);
   const [dayPref, setDay] = useLocalState<string>('alim-gun', s.today);
   const day = days.includes(dayPref) ? dayPref : s.today;
   const prodOf = (id: string) => s.cfg.products.find((p) => p.id === id) ?? { id, name: s.productName(id), unit: 'kasa' as const };

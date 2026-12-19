@@ -224,7 +224,7 @@ function SaleDay({ shopId, day, list }: { shopId: string; day: string; list: Sal
 
 function GelenMal({ shopId }: { shopId: string }) {
   const s = useShop();
-  const days = useMemo(() => Array.from({ length: DAYS }, (_, i) => addDays(s.today, -i)), [s.today]);
+  const days = useMemo(() => Array.from({ length: DAYS + 1 }, (_, i) => addDays(s.today, 1 - i)), [s.today]);
   const [day, setDay] = useState(s.today);
   const [add, setAdd] = useState(false);
   const [pickList, setPickList] = useState<Move[] | null>(null);

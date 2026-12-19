@@ -3,6 +3,7 @@ import { addMoves, saveConfig, type MoveInput } from '../../data/ops';
 import { useShop } from '../../data/shop';
 import type { Product } from '../../data/types';
 import { useBackClose } from '../../lib/back';
+import { dayShort, shortDate } from '../../lib/dates';
 import { num, parseNum, round2, round3, tl, toInput } from '../../lib/format';
 import { useLocalState } from '../../lib/local';
 import { fold, titleCase } from '../../lib/text';
@@ -97,7 +98,7 @@ export function AlimForm({ onClose, to: toInit, date: date0 }: { onClose: () => 
 
   return (
     <Sheet
-      title="Balık alımı"
+      title={`Balık alımı · ${dayShort(date, s.today)} ${shortDate(date)}`}
       onClose={onClose}
       footer={
         <button className="btn primary" onClick={save}>
