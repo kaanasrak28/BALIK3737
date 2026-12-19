@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import { addDays, monthStart, todayStr } from '../lib/dates';
 import { GENEL, normalizeConfig } from './defaults';
 import { useCol, useDocSub } from './hooks';
-import type { Config, Employee, Expense, Move, Payment, Product, Profile, Sale, StockDoc } from './types';
+import type { Config, Count, Employee, Expense, Move, Payment, Product, Profile, Sale, StockDoc } from './types';
 
 // Dükkan verilerinin tek kaynağı. Bu ayın başından (ve en az son 14 günden) beri olan
 // kayıtlar canlı dinlenir; daha eski aylar raporda istendiğinde ayrıca yüklenir.
@@ -25,6 +25,7 @@ export type ShopData = {
   payments: Payment[];
   employees: Employee[];
   stock: StockDoc[];
+  counts: Count[];
   loading: boolean;
   denied: boolean;
   depotIds: Set<string>;
@@ -60,6 +61,7 @@ export function ShopProvider({ uid, email, children }: { uid: string; email?: st
   const payments = useCol<Payment>('payments', range, active);
   const employees = useCol<Employee>('employees', [], active);
   const stock = useCol<StockDoc>('stock', [], active);
+  const counts = useCol<Count>('counts', range, active);
 
   const cfg = useMemo(() => normalizeConfig(cfgDoc.doc), [cfgDoc.doc]);
 
@@ -85,6 +87,7 @@ export function ShopProvider({ uid, email, children }: { uid: string; email?: st
       payments: payments.docs,
       employees: employees.docs,
       stock: stock.docs,
+      counts: counts.docs,
       loading: active && (sales.loading || expenses.loading || moves.loading || payments.loading || stock.loading),
       denied: [cfgDoc.denied, users.denied, sales.denied, expenses.denied, moves.denied, payments.denied].some(Boolean),
       depotIds,
@@ -97,7 +100,7 @@ export function ShopProvider({ uid, email, children }: { uid: string; email?: st
       unitOf: (id) => product(id)?.unit ?? 'kg',
       empName: (id) => employees.docs.find((e) => e.id === id)?.name ?? '(silinmiş çalışan)',
     };
-  }, [uid, email, cfg, cfgDoc.loading, cfgDoc.denied, users, active, today, from, sales, expenses, moves, payments, employees, stock]);
+  }, [uid, email, cfg, cfgDoc.loading, cfgDoc.denied, users, active, today, from, sales, expenses, moves, payments, employees, stock, counts]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

@@ -80,6 +80,9 @@ export type Employee = Meta & {
 export type PayKind = 'maas' | 'avans' | 'prim' | 'sgk' | 'yemek' | 'diger';
 export type Payment = Meta & { date: string; empId: string; kind: PayKind; amount: number; note?: string };
 
+/** Dükkanın soğuk hava deposunda akşam kalan mal (gün sonu sayımı). id: dükkan_tarih. items: balık → kasa/adet */
+export type Count = Meta & { date: string; shopId: string; items: Record<string, number> };
+
 export type StockDoc = { id: string; depotId: string; productId: string; qty: number; updatedAt?: number };
 
 export const PAY_KINDS: { id: PayKind; label: string }[] = [

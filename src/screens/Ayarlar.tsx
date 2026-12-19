@@ -81,7 +81,7 @@ export function Ayarlar() {
       <BackupCard />
 
       <p className="tiny muted" style={{ margin: '8px 16px 20px' }}>
-        Balıkçı Defteri · sürüm {__BUILD__} · Hava: Open-Meteo.com (CC BY 4.0) · Tekne haritası: MarineTraffic
+        Balıkçım · sürüm {__BUILD__} · Hava: Open-Meteo.com (CC BY 4.0) · Tekne haritası: MarineTraffic
       </p>
       {profile && <ProfileSetup onClose={() => setProfile(false)} />}
     </div>

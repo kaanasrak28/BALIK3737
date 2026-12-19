@@ -47,6 +47,7 @@ export const DEFAULT_CONFIG: Config = {
   ],
   expenseCats: [
     'Kira',
+    'Personel',
     'Elektrik',
     'Su',
     'Isınma',
@@ -75,7 +76,7 @@ export function normalizeConfig(doc: Partial<Config> | null | undefined): Config
     ),
     depots: arr(d.depots, DEFAULT_CONFIG.depots),
     products: withSok(arr(d.products, DEFAULT_CONFIG.products)),
-    expenseCats: arr(d.expenseCats, DEFAULT_CONFIG.expenseCats),
+    expenseCats: ((c) => (c.includes('Personel') ? c : [c[0], 'Personel', ...c.slice(1)]))(arr(d.expenseCats, DEFAULT_CONFIG.expenseCats)),
     sources: arr(d.sources, DEFAULT_CONFIG.sources),
     ...(d.kanal ? { kanal: d.kanal } : {}),
   };

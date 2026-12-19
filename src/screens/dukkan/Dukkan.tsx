@@ -6,15 +6,13 @@ import { AlimForm } from '../stok/AlimForm';
 import { ExpenseForm, PaymentForm, SaleForm } from './forms';
 import { Masraf } from './Masraf';
 import { Ozet, type FormReq } from './Ozet';
-import { Personel } from './Personel';
 import { Satis } from './Satis';
 
-type Sub = 'ozet' | 'satis' | 'masraf' | 'personel';
+type Sub = 'ozet' | 'satis' | 'masraf';
 const SUBS: { id: Sub; label: string }[] = [
   { id: 'ozet', label: 'Özet' },
   { id: 'satis', label: 'Satış' },
   { id: 'masraf', label: 'Masraf' },
-  { id: 'personel', label: 'Personel' },
 ];
 
 export function Dukkan() {
@@ -36,7 +34,6 @@ export function Dukkan() {
       {sub === 'ozet' && <Ozet open={setForm} />}
       {sub === 'satis' && <Satis />}
       {sub === 'masraf' && <Masraf />}
-      {sub === 'personel' && <Personel />}
 
       {form?.kind === 'sale' && <SaleForm prev={null} onClose={close} />}
       {form?.kind === 'expense' && <ExpenseForm prev={null} onClose={close} />}

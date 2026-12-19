@@ -16,8 +16,8 @@ export default defineConfig({
       injectRegister: false,
       includeAssets: ['favicon.svg', 'icons/apple-touch-icon.png'],
       manifest: {
-        name: 'Balıkçı Defteri',
-        short_name: 'Balıkçı',
+        name: 'Balıkçım',
+        short_name: 'Balıkçım',
         description: 'Denizde hava durumu, tekneler, dükkan, stok ve masraf takibi',
         lang: 'tr',
         start_url: './',
@@ -33,19 +33,10 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,webmanifest}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,jpg,webmanifest}'],
         navigateFallback: 'index.html',
         maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
         cleanupOutdatedCaches: true,
-        // Yazı okuyucu dosyaları büyük: kurulumda değil, ilk taramada indirilip saklanır
-        globIgnores: ['ocr/**'],
-        runtimeCaching: [
-          {
-            urlPattern: ({ url }) => url.pathname.includes('/ocr/'),
-            handler: 'CacheFirst',
-            options: { cacheName: 'ocr', expiration: { maxEntries: 10 } },
-          },
-        ],
       },
     }),
   ],

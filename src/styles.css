@@ -1067,7 +1067,7 @@ table.data td:first-child {
 .people button b { font-size: 1.05rem; }
 .people button.on { border-color: var(--sea); background: var(--sea-tint); }
 .people .av { width: 58px; height: 58px; border-radius: 50%; color: #fff; font-size: 1.7rem; font-weight: 800; display: grid; place-items: center; }
-.fishpick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; max-height: 330px; overflow-y: auto; }
+.fishpick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
 .fishpick button { display: flex; flex-direction: column; align-items: stretch; padding: 0 0 6px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); overflow: hidden; font: inherit; color: var(--text); cursor: pointer; }
 .fishpick button .fishpic { display: block; width: 100%; aspect-ratio: 3 / 2; object-fit: cover; }
 .fishpick button span { font-weight: 700; font-size: 0.85rem; padding: 4px 4px 0; line-height: 1.15; }
@@ -1093,3 +1093,30 @@ a.btn.big { text-decoration: none; display: flex; align-items: center; justify-c
 .hc-bot { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; opacity: 0.9; }
 .tabbar button { min-width: 0; }
 .tabbar button .ic { font-size: 1.4rem; }
+
+/* ---------- 6 sekmeli alt menü ---------- */
+.tabbar button { font-size: 0.7rem; line-height: 1.1; text-align: center; padding-left: 1px; padding-right: 1px; }
+.tabbar button .ic { font-size: 1.45rem; }
+
+/* ---------- balık seçimi: seçilen yeşil ---------- */
+.fishpick button { position: relative; }
+.fishpick button.on { border: 2px solid #1fa855; background: #e7f7ed; }
+.fishpick button.on span { color: #12693a; }
+.fishpick .badge { position: absolute; top: 4px; left: 4px; right: 4px; font-style: normal; font-weight: 800; font-size: 0.72rem; background: #1fa855; color: #fff; border-radius: 8px; padding: 2px 4px; text-align: center; box-shadow: 0 1px 3px rgba(0,0,0,.25); }
+.picked { margin: 0 0 12px; }
+.picked .list li { padding: 8px 0; }
+
+/* balığa dokununca açılan pencere */
+.qpop-wrap { position: fixed; inset: 0; z-index: 200; background: rgba(10, 30, 40, 0.55); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.qpop { background: var(--card, #fff); border-radius: 18px; padding: 14px; width: 100%; max-width: 360px; box-shadow: 0 10px 40px rgba(0,0,0,.3); }
+.qhead { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.qhead .fishpic { width: 96px; height: 64px; object-fit: cover; border-radius: 10px; flex: none; }
+.qhead b { font-size: 1.25rem; }
+.qpop .stepper { width: 100%; }
+.qpop input.money { width: 100%; font-size: 1.2rem; }
+
+/* alım listesi ve depo sayımı */
+.buylist li, .cntlist li { display: flex; gap: 10px; align-items: flex-start; }
+.buylist li .fishpic { width: 54px; height: 36px; object-fit: cover; border-radius: 8px; flex: none; margin-top: 2px; }
+.cntlist li .fishpic { width: 72px; height: 48px; object-fit: cover; border-radius: 8px; flex: none; margin-top: 2px; }
+.cntlist li { padding: 10px 0; }

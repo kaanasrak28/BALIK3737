@@ -1,57 +1,71 @@
 import { useMemo, useRef, useState } from 'react';
-import { removeDoc, saveConfig, saveSale } from '../data/ops';
+import { removeDoc, saveConfig, saveCount, saveSale } from '../data/ops';
 import { useShop, useShopData } from '../data/shop';
-import { PAY_KINDS, type Expense, type Move, type Payment, type Sale } from '../data/types';
+import { PAY_KINDS, type Count, type Expense, type Move, type Payment, type Sale } from '../data/types';
 import { camHref } from '../lib/camera';
 import { addDays, dayShort, longDate, monthKey, monthName, shortDate } from '../lib/dates';
-import { parseNum, round2, sum, tl, toInput } from '../lib/format';
+import { num, parseNum, round2, round3, sum, tl, toInput } from '../lib/format';
 import { useLocalState } from '../lib/local';
 import { resizePhoto } from '../lib/photo';
-import { Empty, NumInput, Seg } from '../ui/bits';
+import { Empty, NumInput, Seg, Stepper } from '../ui/bits';
 import { toast } from '../ui/toast';
 import { Dukkan } from './dukkan/Dukkan';
 import { ExpenseForm, PaymentForm } from './dukkan/forms';
+import { Stok } from './stok/Stok';
 import { AlimForm } from './stok/AlimForm';
 import { FishPic } from '../ui/FishPic';
 
-type Sub = 'satis' | 'mal' | 'masraf';
+type Sub = 'satis' | 'mal' | 'depo' | 'masraf';
+const ANA = 'ana-depo';
 const DAYS = 14;
 
 /** Dükkanlar: her dükkanın fotoğrafı, kamerası, günlük satışı (nakit / POS) ve gelen malı. */
 export function Dukkanlar() {
   const s = useShopData();
   const [shopPref, setShop] = useLocalState<string>('dk-shop', s.me?.shopId ?? '');
+  const isAna = shopPref === ANA;
   const shop = s.cfg.shops.find((x) => x.id === shopPref) ?? s.cfg.shops[0];
-  const [sub, setSub] = useLocalState<Sub>('dk-sub', 'satis');
+  const [subPref, setSub] = useLocalState<Sub>('dk-sub2', 'mal');
+  const sub: Sub = ['satis', 'mal', 'depo', 'masraf'].includes(subPref) ? subPref : 'mal';
   const [rapor, setRapor] = useState(false);
   if (!shop) return <Empty>Ayarlar'dan dükkan ekleyin.</Empty>;
 
   return (
     <div>
-      {s.cfg.shops.length > 1 && (
-        <div className="subtabs">
-          <Seg options={s.cfg.shops.map((x) => ({ id: x.id, label: x.name }))} value={shop.id} onChange={setShop} />
-        </div>
-      )}
-      <ShopHero id={shop.id} />
-      <div className="subtabs nostick">
+      <div className="subtabs">
         <Seg
-          options={[
-            { id: 'satis' as Sub, label: '💵 Satış' },
-            { id: 'mal' as Sub, label: '🐟 Gelen mal' },
-            { id: 'masraf' as Sub, label: '🧾 Masraf' },
-          ]}
-          value={sub}
-          onChange={setSub}
+          options={[...s.cfg.shops.map((x) => ({ id: x.id, label: x.name })), { id: ANA, label: '📦 Ana depo' }]}
+          value={isAna ? ANA : shop.id}
+          onChange={setShop}
         />
       </div>
-      {sub === 'satis' && <Satislar shopId={shop.id} />}
-      {sub === 'mal' && <GelenMal shopId={shop.id} />}
-      {sub === 'masraf' && <Masraflar shopId={shop.id} />}
+      {isAna ? (
+        <Stok />
+      ) : (
+        <>
+          <ShopHero id={shop.id} />
+          <div className="subtabs nostick">
+            <Seg
+              options={[
+                { id: 'mal' as Sub, label: '🐟 Gelen' },
+                { id: 'depo' as Sub, label: '❄️ Depo' },
+                { id: 'satis' as Sub, label: '💵 Satış' },
+                { id: 'masraf' as Sub, label: '🧾 Masraf' },
+              ]}
+              value={sub}
+              onChange={setSub}
+            />
+          </div>
+          {sub === 'mal' && <GelenMal shopId={shop.id} />}
+          {sub === 'depo' && <DepoSayim shopId={shop.id} />}
+          {sub === 'satis' && <Satislar shopId={shop.id} />}
+          {sub === 'masraf' && <Masraflar shopId={shop.id} />}
+        </>
+      )}
 
       <div style={{ margin: '18px 12px 8px' }}>
         <button className="btn block" onClick={() => setRapor(!rapor)}>
-          📊 {rapor ? 'Raporu kapat' : 'Rapor, masraf ve personel'}
+          📊 {rapor ? 'Raporu kapat' : 'Rapor (satış, masraf, kâr)'}
         </button>
       </div>
       {rapor && <Dukkan />}
@@ -309,8 +323,8 @@ function Masraflar({ shopId }: { shopId: string }) {
   const s = useShop();
   const days = useMemo(() => Array.from({ length: DAYS }, (_, i) => addDays(s.today, -i)), [s.today]);
   const [day, setDay] = useState(s.today);
-  const [form, setForm] = useState<{ k: 'exp'; prev: Expense | null } | { k: 'pay'; prev: Payment | null } | null>(null);
-  // Personel ödemeleri: bu dükkanın personeli ve dükkanı belirtilmemiş olanlar
+  const [form, setForm] = useState<{ k: 'exp'; prev: Expense | null; cat?: string } | { k: 'pay'; prev: Payment | null } | null>(null);
+  // Eski personel ödemesi kayıtları (personel listesiyle girilmiş olanlar) da gösterilir
   const empIds = new Set(s.employees.filter((e) => !e.shopId || e.shopId === shopId).map((e) => e.id));
   const exps = (d: string) => s.expenses.filter((x) => x.shopId === shopId && x.date === d);
   const pays = (d: string) => s.payments.filter((x) => empIds.has(x.empId) && x.date === d);
@@ -329,7 +343,7 @@ function Masraflar({ shopId }: { shopId: string }) {
         <button className="btn primary big" onClick={() => setForm({ k: 'exp', prev: null })}>
           <span className="e">🧾</span> Masraf ekle
         </button>
-        <button className="btn big" onClick={() => (s.employees.some((e) => e.active) ? setForm({ k: 'pay', prev: null }) : toast('Önce Rapor → Personel bölümünden personel ekleyin.', 'info'))}>
+        <button className="btn big" onClick={() => setForm({ k: 'exp', prev: null, cat: 'Personel' })}>
           <span className="e">👷</span> Personel ödemesi
         </button>
       </div>
@@ -344,7 +358,7 @@ function Masraflar({ shopId }: { shopId: string }) {
           {ex.map((x) => (
             <li key={x.id} className="tap" onClick={() => setForm({ k: 'exp', prev: x })}>
               <span className="grow">
-                <b>{x.cat}</b>
+                <b>{x.cat === 'Personel' ? '👷 Personel' : x.cat}</b>
                 <div className="tiny muted">{[x.note, x.by].filter(Boolean).join(' · ')}</div>
               </span>
               <span className="amt">{tl(x.amount)}</span>
@@ -365,8 +379,140 @@ function Masraflar({ shopId }: { shopId: string }) {
           <b className="num">{tl(monthTotal)}</b>
         </div>
       </div>
-      {form?.k === 'exp' && <ExpenseForm prev={form.prev} shop={shopId} day={day} onClose={() => setForm(null)} />}
+      {form?.k === 'exp' && <ExpenseForm prev={form.prev} cat={form.cat} shop={shopId} day={day} onClose={() => setForm(null)} />}
       {form?.k === 'pay' && <PaymentForm prev={form.prev} day={day} onClose={() => setForm(null)} />}
+    </div>
+  );
+}
+
+/** Dükkanın soğuk hava deposu: akşam ne kaldığı sayılır; satılan = önceki sayım + gelen − kalan. */
+function DepoSayim({ shopId }: { shopId: string }) {
+  const s = useShop();
+  const days = useMemo(() => Array.from({ length: DAYS }, (_, i) => addDays(s.today, -i)), [s.today]);
+  const [day, setDay] = useState(s.today);
+  const mine = s.counts.filter((c) => c.shopId === shopId);
+  const cur = mine.find((c) => c.date === day) ?? null;
+  return (
+    <div>
+      <DayTabs days={days} value={day} onChange={setDay} today={s.today} mark={(d) => mine.some((c) => c.date === d)} />
+      <SayimDay key={`${shopId}-${day}-${cur?.id ?? ''}`} shopId={shopId} day={day} cur={cur} counts={mine} />
+    </div>
+  );
+}
+
+function SayimDay({ shopId, day, cur, counts }: { shopId: string; day: string; cur: Count | null; counts: Count[] }) {
+  const s = useShop();
+  const prev = counts.filter((c) => c.date < day).sort((a, b) => b.date.localeCompare(a.date))[0] ?? null;
+  // Önceki sayımdan bu yana (yoksa yalnız bu gün) dükkana gelen mal
+  const gelen = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const x of s.moves)
+      if (x.to === shopId && (x.type === 'alim' || x.type === 'sevk') && x.date <= day && (prev ? x.date > prev.date : x.date === day))
+        m.set(x.productId, round3((m.get(x.productId) ?? 0) + x.qty));
+    return m;
+  }, [s.moves, shopId, day, prev]);
+  const [vals, setVals] = useState<Record<string, string>>(() =>
+    Object.fromEntries(Object.entries(cur?.items ?? {}).map(([k, v]) => [k, toInput(v)])),
+  );
+  const [extra, setExtra] = useState<string[]>([]);
+  const [pick, setPick] = useState(false);
+  const ids = [
+    ...new Set([
+      ...Object.entries(prev?.items ?? {}).filter(([, v]) => v > 0).map(([k]) => k),
+      ...gelen.keys(),
+      ...Object.keys(cur?.items ?? {}),
+      ...extra,
+    ]),
+  ];
+  const prodOf = (id: string) => s.cfg.products.find((p) => p.id === id) ?? { id, name: s.productName(id), unit: 'kasa' as const };
+  const rows = ids
+    .map((id) => {
+      const once = prev?.items[id] ?? 0;
+      const g = gelen.get(id) ?? 0;
+      const v = vals[id] ?? '';
+      const kalan = v.trim() ? parseNum(v) : NaN;
+      return { id, p: prodOf(id), once, g, v, kalan, satilan: Number.isFinite(kalan) ? round3(once + g - kalan) : NaN };
+    })
+    .sort((a, b) => s.cfg.products.findIndex((p) => p.id === a.id) - s.cfg.products.findIndex((p) => p.id === b.id));
+  const items: Record<string, number> = {};
+  for (const r of rows) if (Number.isFinite(r.kalan) && r.kalan >= 0) items[r.id] = round3(r.kalan);
+  const changed = JSON.stringify(items) !== JSON.stringify(cur?.items ?? {});
+  const bad = rows.some((r) => r.v.trim() && !(r.kalan >= 0));
+  const sold = (u: string) => sum(rows.filter((r) => Number.isFinite(r.satilan) && r.satilan > 0 && (r.p.unit === 'adet') === (u === 'adet')), (r) => r.satilan);
+  const soldText = [sold('kasa') > 0 ? `${num(sold('kasa'))} kasa` : '', sold('adet') > 0 ? `${num(sold('adet'))} adet` : ''].filter(Boolean).join(' + ');
+  const save = () => {
+    if (bad) return toast('Sayıları kontrol edin', 'err');
+    const me = s.me ?? { id: s.uid, name: 'Bilinmeyen' };
+    if (!Object.keys(items).length) {
+      if (cur) {
+        removeDoc('counts', cur.id);
+        return toast('Sayım silindi');
+      }
+      return toast('Kalan kasaları yazın', 'info');
+    }
+    saveCount(me, cur, shopId, day, items);
+    toast(`${longDate(day)} depo sayımı kaydedildi`);
+  };
+  const free = s.cfg.products.filter((p) => !p.hidden && !ids.includes(p.id));
+
+  return (
+    <div className="card">
+      <div className="row between">
+        <h2 style={{ margin: 0 }}>{longDate(day)}</h2>
+        {soldText && <span className="total-pill">Satılan ≈ {soldText}</span>}
+      </div>
+      <p className="tiny muted" style={{ margin: '4px 0 8px' }}>
+        Akşam kapatırken soğuk hava deposunda kalan kasaları sayıp yazın. Satılan = önceki sayım + gelen − kalan.
+        {prev ? ` Önceki sayım: ${longDate(prev.date)}.` : ' Önceki sayım yok.'}
+      </p>
+      {rows.length === 0 && <Empty>Bu gün için gelen mal ya da önceki sayım yok. Aşağıdan balık ekleyin.</Empty>}
+      <ul className="list cntlist">
+        {rows.map((r) => (
+          <li key={r.id}>
+            <FishPic p={r.p} />
+            <div className="grow">
+              <b>{r.p.name}</b>
+              <div className="tiny muted">
+                Önceki {num(r.once)} · Gelen {num(r.g)} · Olmalı <b>{num(round3(r.once + r.g))}</b>
+              </div>
+              <div className="row" style={{ gap: 8, marginTop: 6, alignItems: 'center' }}>
+                <span className="tiny muted">Kalan:</span>
+                <Stepper value={r.v} onChange={(v) => setVals((x) => ({ ...x, [r.id]: v }))} />
+              </div>
+              {Number.isFinite(r.satilan) && (
+                <div className={`small${r.satilan < 0 ? ' warn-ink' : ''}`} style={{ marginTop: 4 }}>
+                  {r.satilan < 0 ? `Fazla çıktı: ${num(-r.satilan)} ${r.p.unit} (giriş eksik olabilir)` : `Satılan: ${num(r.satilan)} ${r.p.unit}`}
+                </div>
+              )}
+            </div>
+          </li>
+        ))}
+      </ul>
+      {pick ? (
+        <div className="fishchips fishpick" style={{ marginTop: 8 }}>
+          {free.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              onClick={() => {
+                setExtra((x) => [...x, p.id]);
+                setPick(false);
+              }}
+            >
+              <FishPic p={p} />
+              <span>{p.name}</span>
+            </button>
+          ))}
+        </div>
+      ) : (
+        <button className="btn block ghost" style={{ marginTop: 8 }} onClick={() => setPick(true)}>
+          + Listede olmayan balık ekle
+        </button>
+      )}
+      <button className="btn primary block" style={{ marginTop: 10 }} disabled={!changed} onClick={save}>
+        {cur ? (changed ? 'Değişikliği kaydet' : '✓ Kaydedildi') : 'Sayımı kaydet'}
+      </button>
+      {cur && <div className="tiny muted" style={{ marginTop: 6 }}>Giren: {cur.updatedBy ?? cur.by}</div>}
     </div>
   );
 }

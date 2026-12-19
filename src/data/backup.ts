@@ -18,10 +18,10 @@ export function download(name: string, text: string, type: string) {
   }, 2000);
 }
 
-const COLS = ['sales', 'expenses', 'moves', 'payments', 'employees', 'stock', 'users', 'meta'];
+const COLS = ['sales', 'expenses', 'moves', 'counts', 'payments', 'employees', 'stock', 'users', 'meta'];
 
 export async function exportJson() {
-  const out: Record<string, unknown> = { uygulama: 'Balıkçı Defteri', tarih: new Date().toISOString() };
+  const out: Record<string, unknown> = { uygulama: 'Balıkçım', tarih: new Date().toISOString() };
   for (const c of COLS) out[c] = (await store.fetch(c, [])).map(({ _pending, ...d }) => d);
   download(`balikci-yedek-${todayStr()}.json`, JSON.stringify(out, null, 1), 'application/json');
 }

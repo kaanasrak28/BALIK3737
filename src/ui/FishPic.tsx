@@ -41,7 +41,7 @@ const PHOTOS = new Set(
 
 export function FishPic({ p }: { p: Product }) {
   if (p.photo) return <img className="fishpic" src={p.photo} alt={p.name} />;
-  if (PHOTOS.has(p.id)) return <img className="fishpic" src={`fish/${p.id}.jpg`} alt={p.name} loading="lazy" />;
+  if (PHOTOS.has(p.id)) return <img className="fishpic" src={`fish/${p.id}.jpg`} alt={p.name} decoding="async" />;
   const l = lookOf(p);
   const frozen = /sok|don/.test(fold(p.name));
   return (

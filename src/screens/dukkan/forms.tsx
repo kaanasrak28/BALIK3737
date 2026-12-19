@@ -166,12 +166,12 @@ export function SaleForm({ prev, onClose, shop, day }: { prev: Sale | null; onCl
 }
 
 // ---------------------------------------------------------------- Masraf
-export function ExpenseForm({ prev, onClose, shop, day }: { prev: Expense | null; onClose: () => void; shop?: string; day?: string }) {
+export function ExpenseForm({ prev, onClose, shop, day, cat: cat0 }: { prev: Expense | null; onClose: () => void; shop?: string; day?: string; cat?: string }) {
   const s = useShop();
   const me = useMe();
   const [date, setDate] = useState(prev?.date ?? day ?? s.today);
   const [shopId, setShopId] = useState(prev?.shopId ?? shop ?? s.me?.shopId ?? GENEL);
-  const [cat, setCat] = useState(prev?.cat ?? s.cfg.expenseCats[0] ?? 'Diğer');
+  const [cat, setCat] = useState(prev?.cat ?? cat0 ?? s.cfg.expenseCats[0] ?? 'Diğer');
   const [amount, setAmount] = useState(toInput(prev?.amount));
   const [note, setNote] = useState(prev?.note ?? '');
   const [err, setErr] = useState<string | null>(null);
@@ -193,7 +193,7 @@ export function ExpenseForm({ prev, onClose, shop, day }: { prev: Expense | null
   };
   return (
     <Sheet
-      title={prev ? 'Masrafı düzenle' : 'Masraf gir'}
+      title={prev ? 'Masrafı düzenle' : cat0 === 'Personel' ? 'Personel ödemesi' : 'Masraf gir'}
       onClose={onClose}
       footer={
         <>
@@ -226,7 +226,7 @@ export function ExpenseForm({ prev, onClose, shop, day }: { prev: Expense | null
         </select>
       </Field>
       <Field label="Açıklama">
-        <textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder="ör. Samsun dönüşü mazot" />
+        <textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder={cat === 'Personel' ? 'Kime, ne için? (ör. Ahmet – maaş)' : 'ör. Samsun dönüşü mazot'} />
       </Field>
       <ErrorBox err={err} />
     </Sheet>

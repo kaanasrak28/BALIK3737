@@ -1,6 +1,6 @@
 import { round3 } from '../lib/format';
 import { inc, store, type Op } from './store';
-import type { Config, Employee, Expense, Move, Payment, Profile, Sale } from './types';
+import type { Config, Count, Employee, Expense, Move, Payment, Profile, Sale } from './types';
 
 // Kayıt ekleme / düzenleme / silme. Hepsi tek seferde (atomik) yazılır.
 
@@ -106,7 +106,13 @@ export function savePayment(me: Who, prev: Payment | null, p: PaymentInput) {
   store.commit([{ t: 'set', col: 'payments', id: prev?.id ?? store.newId(), data: { ...clean(p), ...meta(me, prev) } }]);
 }
 
-export function removeDoc(col: 'sales' | 'expenses' | 'payments' | 'employees', id: string) {
+/** Dükkan deposunun gün sonu sayımı (o gün için tek kayıt). */
+export function saveCount(me: Who, prev: Count | null, shopId: string, date: string, items: Record<string, number>) {
+  const id = prev?.id ?? `${shopId}_${date}`;
+  store.commit([{ t: 'set', col: 'counts', id, data: { date, shopId, items, ...meta(me, prev) } }]);
+}
+
+export function removeDoc(col: 'sales' | 'expenses' | 'payments' | 'employees' | 'counts', id: string) {
   store.commit([{ t: 'del', col, id }]);
 }
 

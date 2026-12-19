@@ -1,21 +1,17 @@
-import { FishPic } from '../../ui/FishPic';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { addMoves, saveConfig, type MoveInput } from '../../data/ops';
 import { useShop } from '../../data/shop';
 import type { Product } from '../../data/types';
+import { useBackClose } from '../../lib/back';
 import { num, parseNum, round2, round3, tl, toInput } from '../../lib/format';
 import { useLocalState } from '../../lib/local';
 import { fold, titleCase } from '../../lib/text';
-import { parseReceipt, type ScanResult } from '../../ocr/parse';
 import { Chips, DateField, Group, NumInput, Stepper } from '../../ui/bits';
+import { FishPic } from '../../ui/FishPic';
 import { Sheet } from '../../ui/Sheet';
 import { toast } from '../../ui/toast';
 
-type Row = { k: number; name: string; qty: string; price: string; check?: boolean };
-type Scan = { busy: boolean; p: number; label: string; text: string; err?: string };
-
-let K = 1;
-const blank = (name = ''): Row => ({ k: K++, name, qty: '', price: '' });
+type Row = { name: string; qty: string; price: string };
 
 function slug(name: string, taken: Set<string>) {
   const base = fold(name).replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'balik';
@@ -24,19 +20,18 @@ function slug(name: string, taken: Set<string>) {
   return id;
 }
 
-/** Balık ekle (hal'den alım): birden çok balık tek seferde; istenirse kağıttan taranır. */
-export function AlimForm({ onClose, file, to: toInit }: { onClose: () => void; file?: File; to?: string }) {
+/** Balık alımı: balığa dokun → kaç kasa ve fiyat sorulur → seçilen balık yeşil olur. */
+export function AlimForm({ onClose, to: toInit }: { onClose: () => void; to?: string }) {
   const s = useShop();
   const me = s.me ?? { id: s.uid, name: 'Bilinmeyen' };
   const [date, setDate] = useState(s.today);
   const [source, setSource] = useLocalState<string>('son-hal', '');
   const places = [...s.cfg.depots, ...s.cfg.shops];
   const [to, setTo] = useState(toInit && places.some((p) => p.id === toInit) ? toInit : (places[0]?.id ?? ''));
-  const [rows, setRows] = useState<Row[]>(() => [blank()]);
+  const [rows, setRows] = useState<Row[]>([]);
+  const [pop, setPop] = useState<Row | null>(null);
+  const [other, setOther] = useState('');
   const [err, setErr] = useState<string | null>(null);
-  const [scan, setScan] = useState<Scan | null>(null);
-  const camRef = useRef<HTMLInputElement>(null);
-  const started = useRef(false);
 
   // Sık alınan balıklar önde
   const quick = useMemo(() => {
@@ -49,93 +44,41 @@ export function AlimForm({ onClose, file, to: toInit }: { onClose: () => void; f
       .map((x) => x.p);
   }, [s.moves, s.cfg.products]);
 
-  // Balığın birimi (kalkan adet, diğerleri kasa)
-  const unitFor = (name: string) => s.cfg.products.find((p) => fold(p.name) === fold(name))?.unit ?? 'kasa';
-  const edit = (k: number, patch: Partial<Row>) => setRows((rs) => rs.map((r) => (r.k === k ? { ...r, ...patch, check: false } : r)));
-  const addFish = (name: string) =>
-    setRows((rs) => {
-      const empty = rs.find((r) => !r.name.trim());
-      return empty ? rs.map((r) => (r === empty ? { ...r, name } : r)) : [...rs, blank(name)];
-    });
-
-  const fill = (r: ScanResult, replace: boolean) => {
-    if (r.date) setDate(r.date);
-    if (r.source) setSource(r.source);
-    const got: Row[] = r.rows.map((x) => ({
-      ...blank(x.name),
-      qty: x.qty != null ? toInput(x.qty) : '',
-      price: x.price != null ? toInput(x.price) : '',
-      check: !x.sure,
-    }));
-    setRows((rs) => {
-      const kept = replace ? [] : rs.filter((x) => x.name.trim() || x.qty || x.price);
-      const next = [...kept, ...got];
-      return next.length ? next : [blank()];
-    });
-    if (got.length) toast(`${got.length} satır bulundu. Lütfen kontrol edin.`);
-    else toast('Kağıtta balık satırı bulunamadı; elle girebilirsiniz.', 'info');
+  const prodOf = (name: string): Product =>
+    s.cfg.products.find((p) => fold(p.name) === fold(name)) ?? { id: `yeni-${fold(name)}`, name, unit: 'kasa' };
+  const unitFor = (name: string) => prodOf(name).unit;
+  const rowOf = (name: string) => rows.find((r) => fold(r.name) === fold(name));
+  const open = (name: string) => setPop(rowOf(name) ?? { name, qty: '', price: '' });
+  const put = (r: Row) => {
+    setRows((rs) => (rs.some((x) => fold(x.name) === fold(r.name)) ? rs.map((x) => (fold(x.name) === fold(r.name) ? r : x)) : [...rs, r]));
+    setErr(null);
   };
+  const drop = (name: string) => setRows((rs) => rs.filter((x) => fold(x.name) !== fold(name)));
 
-  const runScan = async (f: File) => {
-    setScan({ busy: true, p: 0, label: 'Fotoğraf hazırlanıyor', text: '' });
-    try {
-      const { readText } = await import('../../ocr/ocr');
-      const text = await readText(f, (p, label) => setScan((x) => (x && x.busy ? { ...x, p, label } : x)));
-      setScan({ busy: false, p: 1, label: '', text });
-      fill(parseReceipt(text, s.cfg.products, s.cfg.sources, s.today), false);
-    } catch (e) {
-      setScan({
-        busy: false,
-        p: 0,
-        label: '',
-        text: '',
-        err:
-          navigator.onLine === false
-            ? 'İlk taramada okuyucunun indirilmesi için internet gerekiyor.'
-            : `Okunamadı (${e instanceof Error ? e.message : 'hata'}). Tekrar deneyin ya da elle girin.`,
-      });
-    }
-  };
-
-  // Stok ekranındaki "Kağıttan tara" düğmesiyle gelen fotoğraf
-  useEffect(() => {
-    if (file && !started.current) {
-      started.current = true;
-      runScan(file);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [file]);
-
-  const calc = rows.map((r) => {
+  const tot = (r: Row) => {
     const q = parseNum(r.qty);
     const p = parseNum(r.price);
-    return { q: q > 0 ? q : 0, t: q > 0 && p > 0 ? round2(q * p) : 0 };
-  });
-  const totalQ = calc.reduce((a, c) => a + c.q, 0);
-  const totalT = calc.reduce((a, c) => a + c.t, 0);
+    return q > 0 && p > 0 ? round2(q * p) : 0;
+  };
+  const totalT = rows.reduce((a, r) => a + tot(r), 0);
+  const kasa = rows.filter((r) => unitFor(r.name) !== 'adet').reduce((a, r) => a + (parseNum(r.qty) || 0), 0);
+  const adet = rows.filter((r) => unitFor(r.name) === 'adet').reduce((a, r) => a + (parseNum(r.qty) || 0), 0);
+  const qtyText = [kasa > 0 ? `${num(kasa)} kasa` : '', adet > 0 ? `${num(adet)} adet` : ''].filter(Boolean).join(' + ');
 
   const save = () => {
-    const used = rows.filter((r) => r.name.trim() || r.qty.trim() || r.price.trim());
-    if (!used.length) return setErr('En az bir balık girin.');
-    for (const r of used) {
-      if (!r.name.trim()) return setErr('Balığın adını yazın.');
-      if (!(parseNum(r.qty) > 0)) return setErr(`${r.name}: kaç ${unitFor(r.name)} olduğunu yazın.`);
-      const p = parseNum(r.price);
-      if (!Number.isFinite(p) || p < 0) return setErr(`${r.name}: fiyatı kontrol edin.`);
-    }
+    if (!rows.length) return setErr('Balığa dokunup kaç kasa olduğunu yazın.');
     if (!to) return setErr('Balığın konduğu yeri seçin.');
     const added: Product[] = [];
     const taken = new Set(s.cfg.products.map((p) => p.id));
     const idOf = (name: string) => {
-      const f = fold(name);
-      const hit = [...s.cfg.products, ...added].find((p) => fold(p.name) === f);
+      const hit = [...s.cfg.products, ...added].find((p) => fold(p.name) === fold(name));
       if (hit) return hit.id;
       const np: Product = { id: slug(name, taken), name: titleCase(name), unit: 'kasa' };
       taken.add(np.id);
       added.push(np);
       return np.id;
     };
-    const list: MoveInput[] = used.map((r) => {
+    const list: MoveInput[] = rows.map((r) => {
       const q = round3(parseNum(r.qty));
       const p = round2(parseNum(r.price) || 0);
       const m: MoveInput = { date, type: 'alim', productId: idOf(r.name), qty: q, to };
@@ -148,105 +91,76 @@ export function AlimForm({ onClose, file, to: toInit }: { onClose: () => void; f
     });
     if (added.length) saveConfig({ ...s.cfg, products: [...s.cfg.products, ...added] });
     addMoves(me, list, s.depotIds);
-    toast(list.length === 1 ? 'Balık eklendi' : `${list.length} balık eklendi`);
+    toast(list.length === 1 ? 'Balık alımı kaydedildi' : `${list.length} balık kaydedildi`);
     onClose();
   };
 
   return (
     <Sheet
-      title="Balık ekle"
+      title="Balık alımı"
       onClose={onClose}
       footer={
-        <button className="btn primary" onClick={save} disabled={scan?.busy}>
-          Kaydet{totalQ > 0 ? ` · ${num(totalQ)} kasa` : ''}
+        <button className="btn primary" onClick={save}>
+          Kaydet{qtyText ? ` · ${qtyText}` : ''}
         </button>
       }
     >
-      <button type="button" className="btn block scanbtn" onClick={() => camRef.current?.click()} disabled={scan?.busy}>
-        📷 Kağıttan tara
-      </button>
-      <input
-        ref={camRef}
-        type="file"
-        accept="image/*"
-        capture="environment"
-        hidden
-        onChange={(e) => {
-          const f = e.target.files?.[0];
-          e.target.value = '';
-          if (f) runScan(f);
-        }}
-      />
-      {scan ? (
-        <ScanBox
-          scan={scan}
-          onText={(text) => setScan({ ...scan, text })}
-          onReparse={() => fill(parseReceipt(scan.text, s.cfg.products, s.cfg.sources, s.today), true)}
-        />
-      ) : (
-        <p className="tiny muted" style={{ margin: '6px 2px 12px' }}>
-          Hal fişini ya da notu düz koyup yakından çekin; balık, kasa ve fiyat kendiliğinden yazılır.
-        </p>
-      )}
-
-      <Group label="Balıklar">
+      <Group label="Balığa dokunun" hint="Dokununca kaç kasa ve fiyatı sorulur. Seçilenler yeşil olur; değiştirmek için tekrar dokunun.">
         <div className="fishchips fishpick">
-          {quick.map((p) => (
-            <button key={p.id} type="button" onClick={() => addFish(p.name)} aria-label={`+ ${p.name}`}>
-              <FishPic p={p} />
-              <span>{p.name}</span>
-            </button>
-          ))}
+          {quick.map((p) => {
+            const r = rowOf(p.name);
+            return (
+              <button key={p.id} type="button" className={r ? 'on' : ''} onClick={() => open(p.name)} aria-label={`+ ${p.name}`}>
+                <FishPic p={p} />
+                <span>{p.name}</span>
+                {r && (
+                  <em className="badge">
+                    ✓ {r.qty.replace('.', ',')} {p.unit}
+                  </em>
+                )}
+              </button>
+            );
+          })}
         </div>
       </Group>
-      {rows.map((r, i) => (
-        <div key={r.k} className={`arow${r.check ? ' check' : ''}`}>
-          <div className="row">
-            <input
-              className="grow"
-              list="balik-adlari"
-              placeholder="Balığın adı (ör. Hamsi)"
-              aria-label="Balığın adı"
-              value={r.name}
-              onChange={(e) => edit(r.k, { name: e.target.value })}
-            />
-            {rows.length > 1 && (
-              <button type="button" className="btn small ghost" aria-label="Bu satırı sil" onClick={() => setRows((rs) => rs.filter((x) => x.k !== r.k))}>
-                ✕
-              </button>
-            )}
-          </div>
-          <div className="nums">
-            <div>
-              <div className="tiny muted">Kaç {unitFor(r.name)}?</div>
-              <Stepper value={r.qty} onChange={(v) => edit(r.k, { qty: v })} />
-            </div>
-            <div className="grow">
-              <div className="tiny muted">{unitFor(r.name) === 'adet' ? 'Tane' : 'Kasa'} fiyatı (₺)</div>
-              <NumInput money value={r.price} onChange={(v) => edit(r.k, { price: v })} />
-            </div>
-          </div>
-          {calc[i].t > 0 && (
-            <div className="small" style={{ textAlign: 'right', marginTop: 4 }}>
-              Tutar: <b className="num">{tl(calc[i].t)}</b>
+      <div className="row" style={{ gap: 8, margin: '0 0 12px' }}>
+        <input className="grow" placeholder="Listede yoksa adını yazın" aria-label="Başka balık" value={other} onChange={(e) => setOther(e.target.value)} />
+        <button
+          type="button"
+          className="btn"
+          onClick={() => {
+            if (!other.trim()) return toast('Balığın adını yazın', 'info');
+            open(titleCase(other.trim()));
+            setOther('');
+          }}
+        >
+          Ekle
+        </button>
+      </div>
+
+      {rows.length > 0 && (
+        <div className="card tint picked">
+          <div className="b" style={{ marginBottom: 6 }}>Seçilen balıklar</div>
+          <ul className="list">
+            {rows.map((r) => (
+              <li key={r.name} className="tap" onClick={() => setPop(r)}>
+                <span className="grow">
+                  <b>{r.name}</b>
+                  <div className="tiny muted">
+                    {r.qty.replace('.', ',')} {unitFor(r.name)}
+                    {parseNum(r.price) > 0 ? ` × ${tl(parseNum(r.price))}` : ' · fiyat yok'}
+                  </div>
+                </span>
+                <span className="amt">{tot(r) > 0 ? tl(tot(r)) : ''}</span>
+              </li>
+            ))}
+          </ul>
+          {totalT > 0 && (
+            <div className="row between" style={{ paddingTop: 8, borderTop: '1px solid var(--line-2)' }}>
+              <span className="b">Toplam · {qtyText}</span>
+              <span className="hero">{tl(totalT)}</span>
             </div>
           )}
-          {r.check && <div className="tiny warn-ink">Kağıttan okundu — doğru mu, kontrol edin.</div>}
-        </div>
-      ))}
-      <datalist id="balik-adlari">
-        {s.cfg.products.map((p) => (
-          <option key={p.id} value={p.name} />
-        ))}
-      </datalist>
-      <button type="button" className="btn block ghost" onClick={() => setRows((rs) => [...rs, blank()])}>
-        + Başka balık ekle
-      </button>
-
-      {totalT > 0 && (
-        <div className="card tint row between" style={{ margin: '12px 0' }}>
-          <span className="b">Toplam · {num(totalQ)} kasa</span>
-          <span className="hero">{tl(totalT)}</span>
         </div>
       )}
 
@@ -255,7 +169,7 @@ export function AlimForm({ onClose, file, to: toInit }: { onClose: () => void; f
         <Chips options={s.cfg.sources} value={source} onChange={(v) => setSource(v === source ? '' : v)} />
       </Group>
       {places.length > 1 && (
-        <Group label="Nereye kondu?" hint="Depoya konan balık stoğa eklenir. Doğrudan dükkana giden yalnızca alım olarak yazılır.">
+        <Group label="Nereye kondu?" hint="Ana depoya konan balık depo stoğuna eklenir. Dükkana giden, o dükkanın gelen malında görünür.">
           <div className="chips">
             {places.map((p) => (
               <button key={p.id} type="button" className={p.id === to ? 'on' : ''} onClick={() => setTo(p.id)}>
@@ -266,35 +180,75 @@ export function AlimForm({ onClose, file, to: toInit }: { onClose: () => void; f
         </Group>
       )}
       {err && <div className="card badbox small" style={{ margin: '4px 0 0' }}>{err}</div>}
+
+      {pop && (
+        <QtyPop
+          row={pop}
+          p={prodOf(pop.name)}
+          exists={!!rowOf(pop.name)}
+          onClose={() => setPop(null)}
+          onOk={(r) => {
+            put(r);
+            setPop(null);
+          }}
+          onRemove={() => {
+            drop(pop.name);
+            setPop(null);
+          }}
+        />
+      )}
     </Sheet>
   );
 }
 
-function ScanBox({ scan, onText, onReparse }: { scan: Scan; onText: (t: string) => void; onReparse: () => void }) {
-  const pct = Math.round(scan.p * 100);
+/** Balığa dokununca açılan küçük pencere: kaç kasa, kasa fiyatı. */
+function QtyPop({ row, p, exists, onClose, onOk, onRemove }: { row: Row; p: Product; exists: boolean; onClose: () => void; onOk: (r: Row) => void; onRemove: () => void }) {
+  useBackClose(onClose);
+  const [qty, setQty] = useState(row.qty);
+  const [price, setPrice] = useState(row.price);
+  const [bad, setBad] = useState<string | null>(null);
+  const u = p.unit === 'adet' ? 'adet' : 'kasa';
+  const q = parseNum(qty);
+  const pr = parseNum(price);
+  const ok = () => {
+    if (!(q > 0)) return setBad(`Kaç ${u} olduğunu yazın.`);
+    if (price.trim() && !(pr >= 0)) return setBad('Fiyatı kontrol edin.');
+    onOk({ name: row.name, qty: toInput(round3(q)), price: price.trim() ? toInput(round2(pr)) : '' });
+  };
   return (
-    <div className="scanbox" aria-live="polite">
-      {scan.busy ? (
-        <>
-          <div className="small b">
-            {scan.label}… {pct > 0 ? `%${pct}` : ''}
+    <div className="qpop-wrap" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="qpop" role="dialog" aria-modal="true" aria-label={p.name}>
+        <div className="qhead">
+          <FishPic p={p} />
+          <b>{p.name}</b>
+        </div>
+        <div className="tiny muted">Kaç {u}?</div>
+        <Stepper value={qty} onChange={setQty} />
+        <div className="tiny muted" style={{ marginTop: 10 }}>
+          {u === 'adet' ? 'Tane' : 'Kasa'} fiyatı (₺)
+        </div>
+        <NumInput money value={price} onChange={setPrice} />
+        {q > 0 && pr > 0 && (
+          <div className="small" style={{ textAlign: 'right', marginTop: 6 }}>
+            Tutar: <b className="num">{tl(round2(q * pr))}</b>
           </div>
-          <div className="bar">
-            <i style={{ width: `${pct}%` }} />
-          </div>
-          <div className="tiny muted">İlk taramada okuyucu indirilir (yaklaşık 6 MB); sonrakiler daha hızlıdır.</div>
-        </>
-      ) : scan.err ? (
-        <div className="small neg">{scan.err}</div>
-      ) : (
-        <details>
-          <summary className="small">Kağıtta okunan yazıyı göster</summary>
-          <textarea value={scan.text} onChange={(e) => onText(e.target.value)} spellCheck={false} />
-          <button type="button" className="btn small" onClick={onReparse}>
-            Bu yazıya göre yeniden doldur
+        )}
+        {bad && <div className="small neg" style={{ marginTop: 6 }}>{bad}</div>}
+        <div className="row" style={{ gap: 8, marginTop: 12 }}>
+          {exists ? (
+            <button type="button" className="btn danger" onClick={onRemove}>
+              Çıkar
+            </button>
+          ) : (
+            <button type="button" className="btn" onClick={onClose}>
+              Vazgeç
+            </button>
+          )}
+          <button type="button" className="btn primary grow" onClick={ok}>
+            Tamam
           </button>
-        </details>
-      )}
+        </div>
+      </div>
     </div>
   );
 }

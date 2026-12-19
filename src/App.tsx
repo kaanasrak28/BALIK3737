@@ -9,22 +9,22 @@ import { Deniz } from './screens/Deniz';
 import { Dukkanlar } from './screens/Dukkanlar';
 import { Login } from './screens/Login';
 import { ProfileSetup } from './screens/ProfileSetup';
-import { Giris } from './screens/Giris';
+import { Alimlar } from './screens/Alimlar';
+import { WhatsApp } from './screens/WhatsApp';
 import { HavaScreen } from './screens/Hava';
-import { Stok } from './screens/stok/Stok';
 import { Tekneler } from './screens/Tekneler';
 import { Toasts } from './ui/bits';
 import { IconSettings } from './ui/Icons';
 import { toast } from './ui/toast';
 
-type Tab = 'deniz' | 'hava' | 'tekneler' | 'giris' | 'stok' | 'dukkan' | 'ayarlar';
+type Tab = 'deniz' | 'hava' | 'tekneler' | 'whatsapp' | 'dukkan' | 'alim' | 'ayarlar';
 const TABS: { id: Tab; label: string; title: string; ic: string }[] = [
   { id: 'deniz', label: 'Deniz', title: 'Denizde hava', ic: '🌊' },
   { id: 'hava', label: 'Hava', title: 'Kastamonu hava', ic: '🌤️' },
   { id: 'tekneler', label: 'Tekneler', title: 'Tekneler', ic: '🚢' },
-  { id: 'giris', label: 'Giriş', title: 'Kayıt gir', ic: '➕' },
-  { id: 'stok', label: 'Stok', title: 'Depo ve stok', ic: '📦' },
-  { id: 'dukkan', label: 'Dükkanlar', title: 'Dükkanlar', ic: '🏪' },
+  { id: 'whatsapp', label: 'WhatsApp', title: 'WhatsApp kanalı', ic: '📣' },
+  { id: 'dukkan', label: 'Dükkanlar', title: 'Dükkanlar ve depo', ic: '🏪' },
+  { id: 'alim', label: 'Balık alımı', title: 'Balık alımı', ic: '🐟' },
 ];
 const AYARLAR = { id: 'ayarlar' as Tab, label: 'Ayarlar', title: 'Ayarlar', ic: '⚙️' };
 
@@ -123,8 +123,8 @@ function Shell() {
         {current.id === 'deniz' && <Deniz />}
         {current.id === 'hava' && <HavaScreen />}
         {current.id === 'tekneler' && <Tekneler />}
-        {current.id === 'giris' && <Giris />}
-        {current.id === 'stok' && <Stok />}
+        {current.id === 'whatsapp' && <WhatsApp />}
+        {current.id === 'alim' && <Alimlar />}
         {current.id === 'dukkan' && <Dukkanlar />}
         {current.id === 'ayarlar' && <Ayarlar />}
       </main>

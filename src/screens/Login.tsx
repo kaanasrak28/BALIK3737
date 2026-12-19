@@ -25,7 +25,7 @@ export function Login() {
   return (
     <form className="login" onSubmit={submit}>
       <img className="logo" src="./icons/icon-192.png" alt="" />
-      <h1>Balıkçı Defteri</h1>
+      <h1>Balıkçım</h1>
       <p className="lead">Kim giriş yapıyor?</p>
       <PersonButtons
         picked={who?.id}
