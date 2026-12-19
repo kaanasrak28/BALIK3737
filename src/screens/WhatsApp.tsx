@@ -7,14 +7,30 @@ import { FishPic } from '../ui/FishPic';
 import { toast } from '../ui/toast';
 
 const isAndroid = /Android/i.test(navigator.userAgent);
+const KEY = 'balikci:kanal';
 
-/** Kanal bağlantısını tarayıcıda değil, doğrudan WhatsApp uygulamasında açan adres. */
-function appLink(url: string) {
-  const code = url.split('/channel/')[1]?.split(/[?#]/)[0];
-  if (!code) return url;
-  if (isAndroid)
-    return `intent://whatsapp.com/channel/${code}#Intent;scheme=https;package=com.whatsapp;S.browser_fallback_url=${encodeURIComponent(url)};end`;
-  return url;
+/** Yapıştırılan metnin içinden kanal kodunu bulur ("… takip edin: https://whatsapp.com/channel/XYZ" de olur). */
+function chanCode(text: string) {
+  return /whatsapp\.com\/channel\/([A-Za-z0-9_-]+)/i.exec(text)?.[1];
+}
+
+/** Kanalı tarayıcıda değil, doğrudan WhatsApp uygulamasında açar; uygulama açılmazsa web bağlantısına geçer. */
+function openChannel(code: string) {
+  const web = `https://whatsapp.com/channel/${code}`;
+  if (isAndroid) {
+    location.href = `intent://whatsapp.com/channel/${code}#Intent;scheme=https;package=com.whatsapp;S.browser_fallback_url=${encodeURIComponent(web)};end`;
+    return;
+  }
+  let left = false;
+  const onHide = () => { left = true; };
+  document.addEventListener('visibilitychange', onHide, { once: true });
+  window.addEventListener('pagehide', onHide, { once: true });
+  location.href = `whatsapp://channel/${code}`;
+  setTimeout(() => {
+    document.removeEventListener('visibilitychange', onHide);
+    window.removeEventListener('pagehide', onHide);
+    if (!left && document.visibilityState === 'visible') window.open(web, '_blank');
+  }, 1800);
 }
 
 /** WhatsApp kanalı: bugün gelen balıkların adlarıyla hazır duyuru (kasa ve fiyat yazılmaz). */
@@ -22,16 +38,17 @@ export function WhatsApp() {
   const s = useShopData();
   // Bugün alınan ya da dükkanlara inen balıklar kendiliğinden seçili gelir
   const todays = useMemo(
-    () => [...new Set(s.moves.filter((m) => m.date === s.today && (m.type === 'alim' || m.type === 'sevk')).map((m) => m.productId))],
+    () => [...new Set(s.moves.filter((m) => m.date === s.today && (m.type === 'alim' || m.type === 'sevk') && m.productId !== 'hamsi-sok').map((m) => m.productId))],
     [s.moves, s.today],
   );
   // Sekmeye her girişte boş başlar; istenirse bugün gelenler tek dokunuşla seçilir
   const [sel, setPicked] = useState<string[]>([]);
-  const products = s.cfg.products.filter((p) => !p.hidden);
+  // Şoklu hamsi duyuruya konmaz (müşteriler sevmiyor); diğer yerlerde durur
+  const products = s.cfg.products.filter((p) => !p.hidden && p.id !== 'hamsi-sok');
   const toggle = (id: string) => setPicked(sel.includes(id) ? sel.filter((x) => x !== id) : [...sel, id]);
   const names = products.filter((p) => sel.includes(p.id)).map((p) => p.name);
-  const shops = s.cfg.shops.filter((x) => fold(x.name) !== 'pazarlar').map((x) => x.name).join(' ve ');
-  const pazar = s.cfg.shops.some((x) => fold(x.name) === 'pazarlar');
+  const shops = s.cfg.shops.filter((x) => !x.pazar && fold(x.name) !== 'pazarlar').map((x) => x.name).join(' ve ');
+  const pazar = s.cfg.shops.some((x) => x.pazar || fold(x.name) === 'pazarlar');
   const auto =
     `🐟 Günaydın! Bugün (${longDate(s.today)}) taze balıklarımız geldi:\n` +
     (names.length ? names.map((n) => `• ${n}`).join('\n') : '• …') +
@@ -55,34 +72,64 @@ export function WhatsApp() {
       toast('Kopyalanamadı', 'err');
     }
   };
-  const setLink = () => {
-    const v = prompt('WhatsApp kanalının bağlantısını yapıştırın (Kanal → Paylaş → Bağlantıyı kopyala):', s.cfg.kanal ?? '');
-    if (v == null) return;
-    const t = v.trim();
-    if (t && !/^https:\/\/(www\.)?whatsapp\.com\/channel\//.test(t)) return toast('Bu bir WhatsApp kanal bağlantısı değil', 'err');
-    saveConfig({ ...s.cfg, kanal: t || undefined });
-    toast(t ? 'Kanal bağlantısı kaydedildi' : 'Kanal bağlantısı silindi');
+  // Bağlantı bir kez girilince hem ayarlara hem bu telefona kaydedilir, hep durur
+  const saved = chanCode(s.cfg.kanal ?? '') ?? chanCode(localStorage.getItem(KEY) ?? '');
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState('');
+  const saveLink = () => {
+    const code = chanCode(draft);
+    if (!code) return toast('İçinde whatsapp.com/channel/… olan bağlantıyı yapıştırın', 'err');
+    const url = `https://whatsapp.com/channel/${code}`;
+    localStorage.setItem(KEY, url);
+    saveConfig({ ...s.cfg, kanal: url });
+    setEditing(false);
+    toast('Kanal bağlantısı kaydedildi');
+  };
+  const paste = async () => {
+    try {
+      setDraft(await navigator.clipboard.readText());
+    } catch {
+      toast('Uzun basıp “Yapıştır”ı seçin', 'err');
+    }
   };
 
   return (
     <div>
       <div className="card kanal">
-        <div className="row between">
-          <h2 style={{ margin: 0 }}>📣 Kanalımız</h2>
-          <button className="btn small ghost" onClick={setLink}>
-            {s.cfg.kanal ? 'Bağlantıyı değiştir' : 'Kanal ekle'}
-          </button>
-        </div>
-        {s.cfg.kanal ? (
-          <a className="btn primary big block wa" style={{ marginTop: 10 }} href={appLink(s.cfg.kanal)} rel="noopener noreferrer">
-            🎥 Kanalı WhatsApp'ta aç
-          </a>
+        <h2 style={{ margin: 0 }}>📣 Kanalımız</h2>
+        {saved && !editing ? (
+          <>
+            <button className="btn primary big block wa" style={{ marginTop: 10 }} onClick={() => openChannel(saved)}>
+              🎥 Kanalı WhatsApp'ta aç
+            </button>
+            <div className="row between" style={{ marginTop: 6, gap: 8 }}>
+              <span className="tiny muted" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                🔗 whatsapp.com/channel/{saved}
+              </span>
+              <button className="btn small ghost" onClick={() => { setDraft(''); setEditing(true); }}>
+                Değiştir
+              </button>
+            </div>
+            <p className="tiny muted" style={{ margin: '6px 0 0' }}>Video ya da fotoğraf atmak için kanalı açıp oradan çekin.</p>
+          </>
         ) : (
-          <button className="btn primary big block wa" style={{ marginTop: 10 }} onClick={setLink}>
-            🔗 Kanalı bağla
-          </button>
+          <>
+            <p className="small muted" style={{ margin: '6px 0 8px' }}>
+              WhatsApp'ta kanalınızı açın → kanal adına dokunun → <b>Bağlantıyı kopyala</b>. Sonra buraya yapıştırın. Bir kez yeter.
+            </p>
+            <input
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              placeholder="https://whatsapp.com/channel/…"
+              style={{ width: '100%' }}
+            />
+            <div className="row" style={{ gap: 8, marginTop: 8 }}>
+              <button className="btn" onClick={paste}>📋 Yapıştır</button>
+              <button className="btn primary grow wa" onClick={saveLink}>Kaydet</button>
+              {saved && <button className="btn ghost" onClick={() => setEditing(false)}>Vazgeç</button>}
+            </div>
+          </>
         )}
-        <p className="tiny muted" style={{ margin: '6px 0 0' }}>Video ya da fotoğraf atmak için kanalı açıp oradan çekin.</p>
       </div>
 
       <div className="card">

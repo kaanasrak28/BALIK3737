@@ -20,6 +20,7 @@ import { FishPic } from '../ui/FishPic';
 
 type Sub = 'satis' | 'mal' | 'depo' | 'masraf';
 const ANA = 'ana-depo';
+const PAZAR = 'pazarlar';
 const DEFAULT_PHOTO: Record<string, string> = { sanayi: 'shops/sanayi.jpg', cadde: 'shops/cadde.jpg', pazarlar: 'shops/pazarlar.jpg' };
 const DAYS = 14;
 
@@ -27,8 +28,13 @@ const DAYS = 14;
 export function Dukkanlar() {
   const s = useShopData();
   const [shopPref, setShop] = useLocalState<string>('dk-shop', s.me?.shopId ?? '');
+  const [pazarPref, setPazar] = useLocalState<string>('dk-pazar', '');
   const isAna = shopPref === ANA;
-  const shop = s.cfg.shops.find((x) => x.id === shopPref) ?? s.cfg.shops[0];
+  const pazarlar = s.cfg.shops.filter((x) => x.pazar);
+  const isPazar = shopPref === PAZAR || !!pazarlar.find((x) => x.id === shopPref);
+  const shop = isPazar
+    ? (pazarlar.find((x) => x.id === (shopPref === PAZAR ? pazarPref : shopPref)) ?? pazarlar[0])
+    : (s.cfg.shops.find((x) => x.id === shopPref && !x.pazar) ?? s.cfg.shops.find((x) => !x.pazar) ?? s.cfg.shops[0]);
   const [subPref, setSub] = useLocalState<Sub>('dk-sub2', 'mal');
   const sub: Sub = ['satis', 'mal', 'depo', 'masraf'].includes(subPref) ? subPref : 'mal';
   const [rapor, setRapor] = useState(false);
@@ -38,11 +44,24 @@ export function Dukkanlar() {
     <div>
       <div className="subtabs">
         <Seg
-          options={[...s.cfg.shops.map((x) => ({ id: x.id, label: x.name })), { id: ANA, label: '📦 Depo' }]}
-          value={isAna ? ANA : shop.id}
+          options={[
+            ...s.cfg.shops.filter((x) => !x.pazar).map((x) => ({ id: x.id, label: x.name })),
+            ...(pazarlar.length ? [{ id: PAZAR, label: '🧺 Pazarlar' }] : []),
+            { id: ANA, label: '📦 Depo' },
+          ]}
+          value={isAna ? ANA : isPazar ? PAZAR : shop.id}
           onChange={setShop}
         />
       </div>
+      {isPazar && !isAna && (
+        <div className="chips pazarchips">
+          {pazarlar.map((x) => (
+            <button key={x.id} type="button" className={x.id === shop.id ? 'on' : ''} onClick={() => { setPazar(x.id); setShop(PAZAR); }}>
+              {x.name}
+            </button>
+          ))}
+        </div>
+      )}
       {isAna ? (
         <Stok />
       ) : (
@@ -82,7 +101,7 @@ function ShopHero({ id }: { id: string }) {
   const shop = s.cfg.shops.find((x) => x.id === id)!;
   const file = useRef<HTMLInputElement>(null);
   // Fotoğraf konmadıysa ailenin gönderdiği dükkan fotoğrafı
-  const photo = shop.photo ?? DEFAULT_PHOTO[fold(shop.name)];
+  const photo = shop.photo ?? DEFAULT_PHOTO[shop.pazar ? 'pazarlar' : fold(shop.name)];
   const setPhoto = async (f: File) => {
     try {
       const photo = await resizePhoto(f, 900, 0.7);
@@ -96,7 +115,7 @@ function ShopHero({ id }: { id: string }) {
     <div className="shophero">
       <button type="button" className="pic" onClick={() => file.current?.click()} aria-label="Dükkan fotoğrafını değiştir">
         {photo ? <img src={photo} alt={shop.name} /> : <span className="ph">📷 Dükkan fotoğrafı koy</span>}
-        <span className="name">{shop.name}</span>
+        <span className="name">{shop.name}{shop.pazar ? ' Pazarı' : ''}</span>
         {photo && <span className="chg">📷 Değiştir</span>}
       </button>
       <input
@@ -110,7 +129,6 @@ function ShopHero({ id }: { id: string }) {
           if (f) void setPhoto(f);
         }}
       />
-      {fold(shop.name) === 'pazarlar' && <p className="small muted" style={{ margin: '8px 4px 0' }}>Kuzeykent, Taşköprü, Germeç, Araç, İhsangazi pazarları</p>}
       {shop.cam && (
         <a className="btn primary block cambtn" href={camHref(shop.cam)} target="_blank" rel="noopener noreferrer">
           📹 Kamerayı aç

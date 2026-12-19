@@ -3,12 +3,21 @@ import type { Config, Product } from './types';
 // Balık kasa hesabıyla alınıp satılıyor.
 const P = (id: string, name: string, unit: Product['unit'] = 'kasa'): Product => ({ id, name, unit });
 
+// Haftalık pazarlar: her biri ayrı yer (satışı, malı, masrafı ayrı tutulur)
+const PAZARLAR = [
+  { id: 'd3', name: 'Kuzeykent', pazar: true },
+  { id: 'd4', name: 'Taşköprü', pazar: true },
+  { id: 'd5', name: 'Germeç', pazar: true },
+  { id: 'd6', name: 'Araç', pazar: true },
+  { id: 'd7', name: 'İhsangazi', pazar: true },
+];
+
 // Kimlikler (id) sabit: ayarlar hiç kaydedilmemiş olsa bile her telefon aynı listeyi görür.
 export const DEFAULT_CONFIG: Config = {
   shops: [
     { id: 'd1', name: 'Sanayi', cam: 'tuya' },
     { id: 'd2', name: 'Cadde' },
-    { id: 'd3', name: 'Pazarlar' },
+    ...PAZARLAR,
   ],
   depots: [{ id: 'p1', name: 'Ana Depo' }],
   products: [
@@ -95,9 +104,13 @@ const RENAMED: Record<string, [string, string]> = {
  * Kayıtlı ürün listesini günceller: yeni balıklar eklenir, eski varsayılan adlar yenilenir,
  * kalkan adetle sayılır, sıra varsayılan listeye göre olur (sonradan eklenenler en sonda).
  */
-/** Haftalık pazarlar (Kuzeykent, Taşköprü, Germeç, Araç, İhsangazi) tek yer olarak eklenir. */
+/** Haftalık pazarlar ayrı ayrı yer olur; eski tek "Pazarlar" yeri Kuzeykent'e dönüşür (kayıtları korunur). */
 function withPazar(shops: Config['shops']) {
-  return shops.some((x) => x.id === 'd3' || x.name === 'Pazarlar') ? shops : [...shops, { id: 'd3', name: 'Pazarlar' }];
+  const old = shops.some((x) => x.id === 'd3' && x.name === 'Pazarlar');
+  const list = shops.map((x) => (x.id === 'd3' && x.name === 'Pazarlar' ? { ...x, name: 'Kuzeykent', pazar: true } : x));
+  if (old || !list.some((x) => x.pazar || PAZARLAR.some((p) => p.id === x.id)))
+    return [...list, ...PAZARLAR.filter((p) => !list.some((x) => x.id === p.id))];
+  return list;
 }
 const DROPPED = ['tekir', 'karides', 'kalamar', 'midye'];
 function withSok(ps: Config['products']) {

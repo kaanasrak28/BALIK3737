@@ -1129,3 +1129,6 @@ button.fishtile { position: relative; }
 .swipe-bg.go { background: #c9302f; color: #fff; }
 .swipe-fg { background: var(--card, #fff); display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; touch-action: pan-y; cursor: pointer; }
 .buylist .swipe-fg .fishpic { width: 54px; height: 36px; object-fit: cover; border-radius: 8px; flex: none; margin-top: 2px; }
+
+/* Pazar yerleri seçimi (Kuzeykent, Taşköprü …) */
+.pazarchips { margin: 8px 12px 0; flex-wrap: wrap; }

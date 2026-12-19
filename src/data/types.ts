@@ -1,6 +1,6 @@
 export type Unit = 'kg' | 'kasa' | 'adet';
-/** photo: küçük resim (data URL); cam: dükkan kamerasını açan bağlantı */
-export type Place = { id: string; name: string; photo?: string; cam?: string };
+/** photo: küçük resim (data URL); cam: dükkan kamerasını açan bağlantı; pazar: haftalık pazar yeri */
+export type Place = { id: string; name: string; photo?: string; cam?: string; pazar?: boolean };
 /** photo: balığın küçük resmi (data URL), yoksa çizim gösterilir */
 export type Product = { id: string; name: string; unit: Unit; hidden?: boolean; photo?: string };
 
