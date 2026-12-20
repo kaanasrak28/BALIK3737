@@ -17,7 +17,7 @@ import { ExpenseForm, PaymentForm } from './dukkan/forms';
 import { Stok } from './stok/Stok';
 import { AlimForm } from './stok/AlimForm';
 import { FishPic } from '../ui/FishPic';
-import { isIn, isOut, shopFlow } from '../data/shopstock';
+import { isIn, isOut, NO_COUNT_DAYS, shopFlow } from '../data/shopstock';
 import { take, useNavTick, type Sub } from '../lib/nav';
 import { GonderForm } from './dukkan/Gonder';
 import { Hatirlatmalar } from './Hatirlatma';
@@ -462,19 +462,16 @@ function DepoSayim({ shopId, initDay }: { shopId: string; initDay?: string }) {
 
 function SayimDay({ shopId, day, cur, counts }: { shopId: string; day: string; cur: Count | null; counts: Count[] }) {
   const s = useShop();
-  // Önceki sayımdan bu yana (yoksa yalnız bu gün) gelen ve giden (başka yere gönderilen, çöpe atılan) mal
-  const { prev, gelen, giden } = useMemo(() => shopFlow(s.moves, counts, shopId, day), [s.moves, counts, shopId, day]);
+  // Önceki sayımdan bu yana (sayım hiç yoksa son 7 gün) gelen ve giden (başka yere gönderilen, çöpe atılan) mal
+  const { prev, gelen, giden, early } = useMemo(() => shopFlow(s.moves, counts, shopId, day), [s.moves, counts, shopId, day]);
   // Elle değiştirilen sayılar. Değiştirilmeyen: kayıtlı sayım, yoksa önceki + gelen (sabah gelen depoya kendiliğinden eklenir).
   const [vals, setVals] = useState<Record<string, string>>({});
-  const [extra, setExtra] = useState<string[]>([]);
-  const [pick, setPick] = useState(false);
   const ids = [
     ...new Set([
       ...Object.entries(prev?.items ?? {}).filter(([, v]) => v > 0).map(([k]) => k),
       ...gelen.keys(),
       ...giden.keys(),
       ...Object.keys(cur?.items ?? {}),
-      ...extra,
     ]),
   ];
   const prodOf = (id: string) => s.cfg.products.find((p) => p.id === id) ?? { id, name: s.productName(id), unit: 'kasa' as const };
@@ -507,7 +504,6 @@ function SayimDay({ shopId, day, cur, counts }: { shopId: string; day: string; c
     saveCount(me, cur, shopId, day, items);
     toast(`${longDate(day)} depo sayımı kaydedildi`);
   };
-  const free = s.cfg.products.filter((p) => !p.hidden && !ids.includes(p.id));
   // Önceki sayım dün değilse (ör. haftalık pazar) tarihi yazılır
   const onceLabel = prev && prev.date !== addDays(day, -1) ? `${shortDate(prev.date)} sayımından` : 'Dünden';
 
@@ -520,7 +516,7 @@ function SayimDay({ shopId, day, cur, counts }: { shopId: string; day: string; c
       <p className="tiny muted" style={{ margin: '4px 0 8px' }}>
         Gelen mal depoya kendiliğinden eklenir; başka yere gönderilen ya da çöpe atılan düşülür. Akşam kalanı sayıp düzeltin, “Kaydet”e basın; satılan kendiliğinden hesaplanır.
       </p>
-      {rows.length === 0 && <Empty>Bu gün için gelen mal ya da önceki sayım yok. Aşağıdan balık ekleyin.</Empty>}
+      {rows.length === 0 && <Empty>Bu güne kadar buraya mal gelmedi, önceki sayım da yok. Mal gelince burada kendiliğinden görünür.</Empty>}
       <ul className="list cntlist">
         {rows.map((r) => (
           <li key={r.id}>
@@ -528,7 +524,8 @@ function SayimDay({ shopId, day, cur, counts }: { shopId: string; day: string; c
             <div className="grow">
               <b>{r.p.name}</b>
               <div className="tiny muted">
-                {r.once > 0 ? `${onceLabel} ${num(r.once)} + ` : ''}Gelen {num(r.g)}
+                {r.once > 0 ? `${onceLabel} ${num(r.once)} + ` : ''}
+                {!prev && early ? `Son ${NO_COUNT_DAYS} günde gelen` : 'Gelen'} {num(r.g)}
                 {r.out > 0 ? ` − Giden ${num(r.out)}` : ''}
               </div>
               <div className="row" style={{ gap: 8, marginTop: 6, alignItems: 'center' }}>
@@ -544,30 +541,11 @@ function SayimDay({ shopId, day, cur, counts }: { shopId: string; day: string; c
           </li>
         ))}
       </ul>
-      {pick ? (
-        <div className="fishchips fishpick" style={{ marginTop: 8 }}>
-          {free.map((p) => (
-            <button
-              key={p.id}
-              type="button"
-              onClick={() => {
-                setExtra((x) => [...x, p.id]);
-                setPick(false);
-              }}
-            >
-              <FishPic p={p} />
-              <span>{p.name}</span>
-            </button>
-          ))}
-        </div>
-      ) : (
-        <button className="btn block ghost" style={{ marginTop: 8 }} onClick={() => setPick(true)}>
-          + Listede olmayan balık ekle
+      {rows.length > 0 && (
+        <button className="btn primary block" style={{ marginTop: 10 }} disabled={!changed} onClick={save}>
+          {cur ? (changed ? 'Değişikliği kaydet' : '✓ Kaydedildi') : 'Akşam sayımını kaydet'}
         </button>
       )}
-      <button className="btn primary block" style={{ marginTop: 10 }} disabled={!changed} onClick={save}>
-        {cur ? (changed ? 'Değişikliği kaydet' : '✓ Kaydedildi') : 'Akşam sayımını kaydet'}
-      </button>
       {cur && <div className="tiny muted" style={{ marginTop: 6 }}>Giren: {cur.updatedBy ?? cur.by}</div>}
     </div>
   );

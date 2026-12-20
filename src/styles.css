@@ -1182,3 +1182,6 @@ button.mt-link.on b { color: var(--sea); }
 .pricechart .tiptx { fill: #fff; font-size: 12px; font-weight: 700; }
 .pricechart figcaption { margin-top: 2px; }
 .pricelink { margin-top: 10px; }
+
+/* Eski gün düğmesinin altından kayan günün harfleri yanında görünmesin */
+.dtabs .old::after { content: ''; position: absolute; top: -2px; bottom: -2px; left: 100%; width: 7px; background: var(--bg); box-shadow: 4px 0 6px -3px rgba(0,0,0,.16); pointer-events: none; }
