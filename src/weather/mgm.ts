@@ -2,14 +2,18 @@ import { useEffect, useState } from 'react';
 import { readLocal, writeLocal } from '../lib/local';
 
 // MGM 3 Günlük Haritalı Deniz Tahmin Bülteni. Yazılı kısmı GitHub 3 saatte bir mgm.json'a yazar;
-// harita resimleri doğrudan MGM'den gösterilir.
+// harita resimlerini de mgm/gunN.png olarak kopyalar (maps). Uygulama önce bu kopyayı, açılmazsa
+// MGM'nin kendi resmini gösterir.
 
 export type Sea = { bolge: string; hava: string; ruzgar: string; dalga: string; gorus: string };
 export type MgmDay = { date: string; firtina: string; seas: Sea[] };
-export type Mgm = { fetchedAt: number; tarih: string; yayinNo: string; days: MgmDay[] };
+export type Mgm = { fetchedAt: number; tarih: string; yayinNo: string; days: MgmDay[]; maps?: number[] };
 
 export const MGM_PAGE = 'https://pirireis.mgm.gov.tr/tahmin-raporlari/ucgunluk-tahmin';
 export const mgmMap = (n: number, v?: string) => `https://www.mgm.gov.tr/FTPDATA/analiz/deniz/3gun/gun${n}buyuk.png${v ? `?v=${v}` : ''}`;
+/** Günün haritası için denenecek adresler: önce kendi sitemizdeki kopya, sonra MGM. */
+export const mgmMapSrcs = (mgm: Mgm | null, n: number, v: string) =>
+  [mgm?.maps?.includes(n) ? `mgm/gun${n}.png?v=${mgm.fetchedAt}` : '', mgmMap(n, v)].filter(Boolean);
 
 const KEY = 'mgm:v1';
 

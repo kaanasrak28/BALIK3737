@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { addDays, dayShort, longDate, shortDate, timeHM, todayStr, ago } from '../lib/dates';
 import { seasonInfo } from '../lib/season';
 import { IconExternal } from '../ui/Icons';
-import { MGM_PAGE, mgmMap, useMgm } from '../weather/mgm';
+import { MGM_PAGE, mgmMapSrcs, useMgm } from '../weather/mgm';
 
 /** Denizde hava: yalnızca MGM'nin 3 günlük deniz haritası (ve MGM fırtına uyarısı). */
 export function Deniz() {
@@ -34,9 +34,7 @@ export function Deniz() {
         ))}
       </div>
 
-      <a className="mgmmap" href={mgmMap(cur.n, v)} target="_blank" rel="noopener noreferrer" aria-label="Haritayı büyüt">
-        <img src={mgmMap(cur.n, v)} alt={`MGM deniz tahmin haritası, ${longDate(cur.date)}`} />
-      </a>
+      <MgmMap key={`${cur.n}-${v}-${mgm?.fetchedAt ?? 0}`} srcs={mgmMapSrcs(mgm, cur.n, v)} alt={`MGM deniz tahmin haritası, ${longDate(cur.date)}`} />
       <div className="legend muted">Rakamlar rüzgâr kuvveti (bofor). Büyütmek için haritaya dokunun.</div>
 
       {cur.firtina && (
@@ -56,5 +54,34 @@ export function Deniz() {
         {season.open ? '🎣' : '⛔'} {season.title}: {season.text}
       </p>
     </div>
+  );
+}
+
+/** Harita resmi: adresler sırayla denenir; hiçbiri açılmazsa kırık resim yerine açıklama ve "Tekrar dene". */
+function MgmMap({ srcs, alt }: { srcs: string[]; alt: string }) {
+  const [i, setI] = useState(0);
+  const [retry, setRetry] = useState(0);
+  if (i >= srcs.length)
+    return (
+      <div className="mgmmap mapfail" role="status">
+        <b>🗺️ Harita şu an açılamadı</b>
+        <div className="small muted">İnternet bağlantısını kontrol edip tekrar deneyin.</div>
+        <button
+          type="button"
+          className="btn"
+          onClick={() => {
+            setRetry(retry + 1);
+            setI(0);
+          }}
+        >
+          Tekrar dene
+        </button>
+      </div>
+    );
+  const src = srcs[i] + (retry ? `&r=${retry}` : '');
+  return (
+    <a className="mgmmap" href={src} target="_blank" rel="noopener noreferrer" aria-label="Haritayı büyüt">
+      <img src={src} alt={alt} width={680} height={337} onError={() => setI(i + 1)} />
+    </a>
   );
 }

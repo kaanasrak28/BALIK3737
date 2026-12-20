@@ -35,6 +35,8 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,jpg,webmanifest}'],
         navigateFallback: 'index.html',
+        // Harita resmi ve veri dosyaları açılırken uygulama sayfası yerine kendileri gelsin
+        navigateFallbackDenylist: [/\/mgm\//, /\.(png|jpg|json)$/],
         maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
         cleanupOutdatedCaches: true,
       },
