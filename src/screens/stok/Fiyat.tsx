@@ -57,10 +57,10 @@ function useBuys(productId: string) {
   }, [key, needOld]);
   const list = useMemo(
     () =>
-      [...(old ?? []), ...s.moves.filter((m) => m.date >= start && m.date <= s.today)]
+      [...(old ?? []), ...s.moves.filter((m) => m.date >= (needOld ? s.from : start) && m.date <= s.today)]
         .filter((m) => m.productId === productId && isBuy(m))
         .sort((a, b) => a.date.localeCompare(b.date) || (a.createdAt ?? 0) - (b.createdAt ?? 0)),
-    [old, s.moves, start, s.today, productId],
+    [old, s.moves, start, s.today, s.from, needOld, productId],
   );
   return { loading: old === null, err, list };
 }
@@ -81,7 +81,7 @@ export function FiyatGecmisi({ productId, onClose }: { productId: string; onClos
       {loading && <Empty>Yükleniyor…</Empty>}
       {err && <div className="small neg">Eski kayıtlar yüklenemedi: {err}</div>}
       {!loading && list.length === 0 && <Empty>Bu balık için fiyatı girilmiş alım yok.</Empty>}
-      {list.length > 0 && (
+      {!loading && list.length > 0 && (
         <>
           <div className="kv" style={{ marginBottom: 8 }}>
             <span>Son alış</span>
@@ -127,7 +127,7 @@ function PriceChart({ list, today, unit }: { list: Move[]; today: string; unit: 
   const R = 8;
   const T = 30;
   const B = 22;
-  const [sel, setSel] = useState(list.length - 1);
+  const [selId, setSelId] = useState<string | null>(null);
   const first = list[0].date;
   const spanDays = Math.max(1, diffDays(first, today));
   const ps = list.map((m) => m.price!);
@@ -140,7 +140,8 @@ function PriceChart({ list, today, unit }: { list: Move[]; today: string; unit: 
   const y = (p: number) => T + ((H - T - B) * (y1 - p)) / (y1 - y0);
   const pts = list.map((m) => ({ m, cx: x(m.date), cy: y(m.price!) }));
   const path = pts.map((p, i) => `${i ? 'L' : 'M'}${p.cx.toFixed(1)},${p.cy.toFixed(1)}`).join(' ');
-  const cur = pts[Math.min(sel, pts.length - 1)];
+  const sel = Math.max(0, pts.findIndex((p) => p.m.id === selId));
+  const cur = selId && pts.some((p) => p.m.id === selId) ? pts[sel] : pts[pts.length - 1];
   const tip = `${shortDate(cur.m.date)} · ${tl(cur.m.price!)}`;
   const tipW = tip.length * 6.6 + 16;
   const tipX = Math.min(Math.max(cur.cx - tipW / 2, 0), W - tipW);
@@ -149,20 +150,21 @@ function PriceChart({ list, today, unit }: { list: Move[]; today: string; unit: 
     <figure className="pricechart" aria-label={`${unit} fiyatı grafiği`}>
       <svg viewBox={`0 0 ${W} ${H}`} role="img">
         {gridY.map((g) => (
-          <g key={g}>
-            <line x1={L} x2={W - R} y1={y(g)} y2={y(g)} className="grid" />
-            <text x={W - R} y={y(g) - 4} textAnchor="end" className="axis">
-              {hi > lo ? (g === hi ? 'en yüksek ' : 'en düşük ') : ''}
-              {tl(g)}
-            </text>
-          </g>
+          <line key={g} x1={L} x2={W - R} y1={y(g)} y2={y(g)} className="grid" />
         ))}
         <line x1={cur.cx} x2={cur.cx} y1={T - 6} y2={H - B} className="cross" />
+        {/* Yazılar çizgilerin dışında: en yüksek üstte, en düşük altta — noktalar hep iki çizginin arasında kalır, üst üste binmez */}
+        {gridY.map((g) => (
+          <text key={g} x={W - R} y={g === lo && hi > lo ? y(g) + 15 : y(g) - 9} textAnchor="end" className="axis lbl">
+            {hi > lo ? (g === hi ? 'en yüksek ' : 'en düşük ') : ''}
+            {tl(g)}
+          </text>
+        ))}
         <path d={path} className="ln" />
-        {pts.map((p, i) => (
-          <g key={p.m.id} onClick={() => setSel(i)} className="pt">
+        {pts.map((p) => (
+          <g key={p.m.id} onClick={() => setSelId(p.m.id)} className="pt">
             <circle cx={p.cx} cy={p.cy} r={14} className="hit" />
-            <circle cx={p.cx} cy={p.cy} r={i === sel ? 6 : 4.5} className={i === sel ? 'dot on' : 'dot'} />
+            <circle cx={p.cx} cy={p.cy} r={p === cur ? 6 : 4.5} className={p === cur ? 'dot on' : 'dot'} />
           </g>
         ))}
         <g transform={`translate(${tipX},2)`}>

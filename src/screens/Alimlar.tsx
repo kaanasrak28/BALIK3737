@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { take, useNavTick } from '../lib/nav';
 import { deleteMove } from '../data/ops';
-import { useShopData } from '../data/shop';
+import { useShopData, useOldWait } from '../data/shop';
 import type { Move } from '../data/types';
 import { longDate } from '../lib/dates';
 import { num, sum, tl } from '../lib/format';
@@ -30,6 +30,7 @@ export function Alimlar() {
   const prodOf = (id: string) => s.cfg.products.find((p) => p.id === id) ?? { id, name: s.productName(id), unit: 'kasa' as const };
 
   const buys = s.moves.filter((m) => m.type === 'alim');
+  const wait = useOldWait(day);
   const list = buys.filter((m) => m.date === day).sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0));
   const total = sum(list, (m) => m.total ?? 0);
   const k = sum(list.filter((m) => s.unitOf(m.productId) !== 'adet'), (m) => m.qty);
@@ -50,7 +51,7 @@ export function Alimlar() {
         {total > 0 && <span className="total-pill">{tl(total)}</span>}
       </div>
       {s.loading && <div className="small muted" style={{ margin: '0 16px' }}>Yükleniyor…</div>}
-      {!s.loading && list.length === 0 && <Empty>Bu gün balık alımı yok.</Empty>}
+      {!s.loading && !wait && list.length === 0 && <Empty>Bu gün balık alımı yok.</Empty>}
       {list.length > 0 && (
         <div className="card">
           <div className="small muted" style={{ marginBottom: 4 }}>

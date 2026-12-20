@@ -48,6 +48,7 @@ export function DayTabs({
   };
 
   return (
+    <>
     <div className="dtabs" ref={box}>
       <label className="old">
         <b>📅</b>
@@ -62,5 +63,7 @@ export function DayTabs({
         </button>
       ))}
     </div>
+    {s.oldLoading && value < s.from && <div className="small muted" style={{ margin: '6px 16px 0' }}>⏳ {shortDate(value)} günün kayıtları yükleniyor…</div>}
+    </>
   );
 }

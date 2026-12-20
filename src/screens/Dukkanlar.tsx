@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { removeDoc, saveConfig, saveCount, saveSale } from '../data/ops';
-import { useShop, useShopData } from '../data/shop';
+import { useShop, useShopData, useOldWait } from '../data/shop';
 import { PAY_KINDS, type Count, type Expense, type Move, type Payment, type Sale } from '../data/types';
 import { camHref } from '../lib/camera';
 import { addDays, dayShort, longDate, monthKey, monthName, shortDate } from '../lib/dates';
@@ -171,13 +171,18 @@ function Satislar({ shopId, initDay }: { shopId: string; initDay?: string }) {
   const s = useShop();
   const days = useMemo(() => Array.from({ length: DAYS }, (_, i) => addDays(s.today, -i)), [s.today]);
   const [day, setDay] = useState(initDay ?? s.today);
+  const wait = useOldWait(day);
   const mine = s.sales.filter((x) => x.shopId === shopId);
   const of = (d: string) => mine.filter((x) => x.date === d);
   return (
     <div>
       <DayTabs value={day} onChange={setDay} mark={(d) => of(d).length > 0} />
       {/* Kayıt sonradan gelirse (yavaş internet, başka telefon) form da onunla yenilenir */}
-      <SaleDay key={`${shopId}-${day}-${of(day)[0]?.id ?? ''}-${of(day)[0]?.updatedAt ?? ''}`} shopId={shopId} day={day} list={of(day)} />
+      {wait ? (
+        <div className="card"><Empty>Yükleniyor…</Empty></div>
+      ) : (
+        <SaleDay key={`${shopId}-${day}-${of(day)[0]?.id ?? ''}-${of(day)[0]?.updatedAt ?? ''}`} shopId={shopId} day={day} list={of(day)} />
+      )}
       <div className="card" style={{ paddingTop: 4, paddingBottom: 4 }}>
         <div className="row between small muted" style={{ padding: '8px 0' }}>
           <span>Son günler</span>
@@ -303,6 +308,7 @@ function GelenMal({ shopId, initDay }: { shopId: string; initDay?: string }) {
   const outOf = (d: string) => gone.filter((m) => m.date === d);
   const list = of(day);
   const outList = outOf(day);
+  const wait = useOldWait(day);
   const from = (m: Move) => (m.type === 'alim' ? (m.source ?? 'Hal') : s.placeName(m.from));
   const to = (m: Move) => (m.type === 'fire' ? '🗑️ çöp' : `→ ${s.placeName(m.to)}`);
   const pick = (xs: Move[]) => (xs.length === 1 ? setEdit(xs[0]) : setPickList(xs));
@@ -321,7 +327,7 @@ function GelenMal({ shopId, initDay }: { shopId: string; initDay?: string }) {
         <b>{longDate(day)}</b>
         {sum(list, (m) => m.total ?? 0) > 0 && <span className="total-pill">{tl(sum(list, (m) => m.total ?? 0))}</span>}
       </div>
-      {list.length === 0 && outList.length === 0 && <Empty>Bu gün buraya mal gelmedi, buradan mal çıkmadı.</Empty>}
+      {!wait && list.length === 0 && outList.length === 0 && <Empty>Bu gün buraya mal gelmedi, buradan mal çıkmadı.</Empty>}
       {list.length > 0 && outList.length > 0 && <h3 className="sechead">🐟 Gelen</h3>}
       <MoveTiles moves={list} label={from} onPick={pick} />
       {outList.length > 0 && (
@@ -394,6 +400,7 @@ function Masraflar({ shopId, initDay }: { shopId: string; initDay?: string }) {
   const total = (d: string) => sum(exps(d), (x) => x.amount) + sum(pays(d), (x) => x.amount);
   const ex = exps(day);
   const py = pays(day);
+  const wait = useOldWait(day);
   const ym = monthKey(s.today);
   const monthTotal =
     sum(s.expenses.filter((x) => x.shopId === shopId && monthKey(x.date) === ym), (x) => x.amount) +
@@ -414,7 +421,7 @@ function Masraflar({ shopId, initDay }: { shopId: string; initDay?: string }) {
           <h2 style={{ margin: 0 }}>{longDate(day)}</h2>
           {total(day) > 0 && <span className="total-pill">{tl(total(day))}</span>}
         </div>
-        {ex.length + py.length === 0 && <Empty>Bu gün masraf girilmedi.</Empty>}
+        {wait ? <Empty>Yükleniyor…</Empty> : ex.length + py.length === 0 && <Empty>Bu gün masraf girilmedi.</Empty>}
         <ul className="list">
           {ex.map((x) => (
             <li key={x.id} className="tap" onClick={() => setForm({ k: 'exp', prev: x })}>
@@ -452,10 +459,15 @@ function DepoSayim({ shopId, initDay }: { shopId: string; initDay?: string }) {
   const [day, setDay] = useState(initDay ?? s.today);
   const mine = s.counts.filter((c) => c.shopId === shopId);
   const cur = mine.find((c) => c.date === day) ?? null;
+  const wait = useOldWait(day);
   return (
     <div>
       <DayTabs value={day} onChange={setDay} mark={(d) => mine.some((c) => c.date === d)} />
-      <SayimDay key={`${shopId}-${day}-${cur?.id ?? ''}`} shopId={shopId} day={day} cur={cur} counts={mine} />
+      {wait ? (
+        <div className="card"><Empty>Yükleniyor…</Empty></div>
+      ) : (
+        <SayimDay key={`${shopId}-${day}-${cur?.id ?? ''}`} shopId={shopId} day={day} cur={cur} counts={mine} />
+      )}
     </div>
   );
 }
