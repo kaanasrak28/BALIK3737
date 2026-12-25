@@ -123,6 +123,7 @@ class CloudStore implements Store {
     // Beklemeden dönülür: internet yokken de ekran hemen güncellenir,
     // kayıt bağlantı gelince gönderilir.
     setPending(pending + 1);
+    window.dispatchEvent(new Event('balik:kaydedildi'));
     b.commit()
       .catch((e) => toast(writeErrorText(e), 'err'))
       .finally(() => setPending(pending - 1));
@@ -200,6 +201,7 @@ class LocalStore implements Store {
     return randomId();
   }
   commit(ops: Op[]) {
+    window.dispatchEvent(new Event('balik:kaydedildi'));
     const touched = new Set<string>();
     for (const op of ops) {
       const c = (this.data[op.col] ||= {});

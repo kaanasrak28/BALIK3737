@@ -3,7 +3,6 @@ import { useAuth } from './data/auth';
 import { ShopProvider, useShop } from './data/shop';
 import { onPending, store } from './data/store';
 import { useLocalState } from './lib/local';
-import { applyUpdate, useUpdateReady } from './lib/pwa';
 import { Ayarlar } from './screens/Ayarlar';
 import { Deniz } from './screens/Deniz';
 import { Dukkanlar } from './screens/Dukkanlar';
@@ -85,7 +84,6 @@ function StatusPill() {
 function Shell() {
   const s = useShop();
   const [tab, setTab] = useLocalState<Tab>('sekme', 'deniz');
-  const updateReady = useUpdateReady();
   const needProfile = !s.meLoading && !s.me && !s.denied;
   const current = tab === 'ayarlar' ? AYARLAR : (TABS.find((t) => t.id === tab) ?? TABS[0]);
   // Hatırlatmaya dokununca ilgili sekmeye geç
@@ -123,14 +121,6 @@ function Shell() {
           </button>
         )}
       </header>
-      {updateReady && (
-        <div className="banner">
-          <span className="grow">Uygulamanın yeni sürümü hazır.</span>
-          <button className="btn small" onClick={applyUpdate}>
-            Güncelle
-          </button>
-        </div>
-      )}
       {s.denied && (
         <div className="card badbox">
           <b>Bu hesabın verilere erişim izni yok.</b>

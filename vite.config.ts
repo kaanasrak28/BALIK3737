@@ -1,13 +1,25 @@
+import { execSync } from 'node:child_process';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
 // base './' sayesinde uygulama hangi adreste yayınlanırsa yayınlansın çalışır
 // (ör. kullanici.github.io/balikci-defteri/).
+// Sürüm = son değişikliğin (commit) zamanı, derleme zamanı değil. GitHub 3 saatte bir yalnızca
+// deniz/hava bilgisini yenilemek için yeniden yayınlar; uygulama aynı kaldığı için telefonlar
+// boşuna güncellenmez. (BUILD_TIME yalnızca denemeler için.)
+const built = (() => {
+  try {
+    return new Date(process.env.BUILD_TIME || execSync('git log -1 --format=%cI', { encoding: 'utf8' }).trim());
+  } catch {
+    return new Date();
+  }
+})();
+
 export default defineConfig({
   base: './',
   define: {
-    __BUILD__: JSON.stringify(new Date().toLocaleString('sv-SE', { timeZone: 'Europe/Istanbul' }).slice(0, 16)),
+    __BUILD__: JSON.stringify(built.toLocaleString('sv-SE', { timeZone: 'Europe/Istanbul' }).slice(0, 16)),
   },
   plugins: [
     react(),
