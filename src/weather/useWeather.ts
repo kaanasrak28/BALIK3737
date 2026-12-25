@@ -4,7 +4,7 @@ import { PRESETS, type PresetId } from './assess';
 import { fetchWx, type WxBundle } from './openmeteo';
 import { DEFAULT_ON, DEFAULT_PORTS, portsKey, type Port } from './ports';
 
-const CACHE = 'hava:v1';
+const CACHE = 'wx:v1'; // 'hava:v1' Hava ekranının (Kastamonu tahmini) kaydı
 const STALE_MS = 30 * 60 * 1000; // 30 dakikada bir yenile
 
 /** Bu telefonda seçili limanlar ve tekne tipi (her kişi kendi telefonunda ayarlar). */

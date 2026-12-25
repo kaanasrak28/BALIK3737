@@ -86,10 +86,18 @@ if (bulten) {
         /* o gün uygulamada MGM'den denenir */
       }
     }
-    const days = [0, 1, 2].map((i) => ({ date: plusDays(base, i), firtina: '', seas: [] }));
-    bulten = { fetchedAt: Date.now(), tarih: base, yayinNo: '', days, maps, metinYok: true };
+    // Haritalar yayındaki son bültenle aynı günden başlıyorsa o bülten hâlâ geçerli: yazısı korunur
+    const old = await previous('mgm.json').catch(() => null);
+    if (old?.days?.[0]?.date === base && old.days.some((x) => x.seas?.length)) {
+      bulten = { ...old, fetchedAt: Date.now(), maps };
+      delete bulten.metinYok;
+      console.log('Bülten sayfası açılmadı; aynı günlerin son bülteni korundu →', out, base, 'yayın', old.yayinNo, 'haritalar', maps.join(','));
+    } else {
+      const days = [0, 1, 2].map((i) => ({ date: plusDays(base, i), firtina: '', seas: [] }));
+      bulten = { fetchedAt: Date.now(), tarih: base, yayinNo: '', days, maps, metinYok: true };
+      console.log('Yazılı bülten yok; güncel haritalar yazıldı →', out, 'ilk gün', base, 'haritalar', maps.join(','));
+    }
     writeFileSync(out, JSON.stringify(bulten));
-    console.log('Yazılı bülten yok; güncel haritalar yazıldı →', out, 'ilk gün', base, 'haritalar', maps.join(','));
   } catch (e) {
     console.warn('MGM haritaları da alınamadı:', e.message);
   }

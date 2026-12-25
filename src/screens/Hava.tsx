@@ -45,15 +45,23 @@ const HADISE: Record<string, [string, string]> = {
 const YON = ['Kuzey', 'Kuzeydoğu', 'Doğu', 'Güneydoğu', 'Güney', 'Güneybatı', 'Batı', 'Kuzeybatı'];
 const yon = (deg: number) => YON[Math.round(((deg % 360) + 360) % 360 / 45) % 8];
 
+/** Telefonda kalmış başka biçimde bir kayıt (eski sürümler) ekrana gelmesin */
+const valid = (d: unknown): d is Hava =>
+  !!d && Array.isArray((d as Hava).days) && (d as Hava).days.every((x) => typeof x?.date === 'string' && typeof x.hadise === 'string');
+
 export function HavaScreen() {
-  const [data, setData] = useState<Hava | null>(() => readLocal<Hava | null>('hava:v1', null));
+  const [data, setData] = useState<Hava | null>(() => {
+    const d = readLocal<unknown>('hava:v1', null);
+    return valid(d) ? d : null;
+  });
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     let off = false;
     fetch(`hava.json?t=${Date.now()}`, { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
-      .then((d: Hava) => {
-        if (off || !d?.days?.length) return;
+      .then((d: unknown) => {
+        if (off) return;
+        if (!valid(d) || !d.days.length) return setFailed(true);
         setData(d);
         writeLocal('hava:v1', d);
       })
@@ -71,6 +79,9 @@ export function HavaScreen() {
     <div>
       {!data && failed && <div className="card warnbox small">Hava durumu şu an alınamadı. İnternet bağlantısını kontrol edin.</div>}
       {!data && !failed && <div className="small muted" style={{ margin: 16 }}>Yükleniyor…</div>}
+      {data && !days.length && (
+        <div className="card warnbox small">Güncel tahmin henüz gelmedi. İnternet bağlantısı olunca kendiliğinden yenilenir.</div>
+      )}
       {days.map((d, i) => {
         const [ic, txt] = HADISE[d.hadise] ?? ['🌡️', d.hadise];
         return (
