@@ -3,9 +3,15 @@ import { ago, dayShort, longDate, todayStr } from '../lib/dates';
 import { readLocal, writeLocal } from '../lib/local';
 import { IconExternal } from '../ui/Icons';
 
-// Kastamonu (Merkez) günlük tahmin: MGM. GitHub 3 saatte bir hava.json'a yazar.
-type Day = { date: string; hadise: string; max: number; min: number; ruzgar: number; yon: number; nemMin: number; nemMax: number };
-type Hava = { fetchedAt: number; yer: string; days: Day[] };
+// Kastamonu (Merkez) günlük tahmin: MGM. GitHub 3 saatte bir hava.json'a yazar; MGM'nin vermediği
+// bilgiler (ör. rüzgâr, nem) Open-Meteo'dan tamamlanır (yedek). Boş gelen bilgi yazılmaz.
+type N = number | null;
+type Day = { date: string; hadise: string; max: N; min: N; ruzgar: N; yon: N; nemMin: N; nemMax: N; yedek?: string[] };
+type Hava = { fetchedAt: number; yer: string; days: Day[]; kaynak?: string };
+/** MGM boş bilgiyi -9999 olarak verir */
+const ok = (v: N | undefined): v is number => typeof v === 'number' && v > -999;
+const PARCA: Record<string, string> = { ruzgar: 'rüzgâr', nem: 'nem', sicaklik: 'sıcaklık', hadise: 'gökyüzü' };
+const ve = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} ve ${xs[xs.length - 1]}` : xs[0] ?? '');
 
 const HADISE: Record<string, [string, string]> = {
   A: ['☀️', 'Açık'],
@@ -59,6 +65,7 @@ export function HavaScreen() {
   const today = todayStr();
   // Aynı tarih iki kez gelebilir (gece yarısı MGM yenilenmeden): ilkini al
   const days = (data?.days ?? []).filter((d, i, a) => d.date >= today && a.findIndex((y) => y.date === d.date) === i).slice(0, 3);
+  const yedek = ve(Object.keys(PARCA).filter((k) => days.some((d) => d.yedek?.includes(k))).map((k) => PARCA[k]));
 
   return (
     <div>
@@ -78,19 +85,32 @@ export function HavaScreen() {
               </div>
             </div>
             <div className="hc-mid">
-              <span className="hc-max">{d.max}°</span>
-              <span className="hc-min">/ {d.min}°</span>
+              <span className="hc-max">{ok(d.max) ? `${d.max}°` : '–'}</span>
+              <span className="hc-min">/ {ok(d.min) ? `${d.min}°` : '–'}</span>
               <span className="hc-txt">{txt}</span>
             </div>
-            <div className="hc-bot small">
-              <span>💨 {yon(d.yon)}, {d.ruzgar} km/sa</span>
-              <span>💧 Nem %{d.nemMin}–{d.nemMax}</span>
-            </div>
+            {(ok(d.ruzgar) || (ok(d.nemMin) && ok(d.nemMax))) && (
+              <div className="hc-bot small">
+                {ok(d.ruzgar) && (
+                  <span>
+                    💨 {ok(d.yon) ? `${yon(d.yon)}, ` : ''}
+                    {d.ruzgar} km/sa
+                  </span>
+                )}
+                {ok(d.nemMin) && ok(d.nemMax) && (
+                  <span>
+                    💧 Nem %{d.nemMin}–{d.nemMax}
+                  </span>
+                )}
+              </div>
+            )}
           </div>
         );
       })}
       <p className="tiny muted" style={{ margin: '4px 16px 16px' }}>
-        Kastamonu (Merkez) günlük tahmini · Kaynak: MGM{data ? ` · kontrol ${ago(data.fetchedAt)}` : ''}.{' '}
+        Kastamonu (Merkez) günlük tahmini · Kaynak: {data?.kaynak === 'Open-Meteo' ? "Open-Meteo.com (MGM'ye şu an ulaşılamıyor)" : 'MGM'}
+        {yedek && ` · ${yedek[0].toLocaleUpperCase('tr')}${yedek.slice(1)}: Open-Meteo.com (MGM şu an vermiyor)`}
+        {data ? ` · kontrol ${ago(data.fetchedAt)}` : ''}.{' '}
         <a href="https://www.mgm.gov.tr/tahmin/il-ve-ilceler.aspx?il=Kastamonu" target="_blank" rel="noopener noreferrer">
           MGM'de aç <IconExternal width={12} height={12} />
         </a>

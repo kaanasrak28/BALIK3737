@@ -7,7 +7,7 @@ import { readLocal, writeLocal } from '../lib/local';
 
 export type Sea = { bolge: string; hava: string; ruzgar: string; dalga: string; gorus: string };
 export type MgmDay = { date: string; firtina: string; seas: Sea[] };
-export type Mgm = { fetchedAt: number; tarih: string; yayinNo: string; days: MgmDay[]; maps?: number[] };
+export type Mgm = { fetchedAt: number; tarih: string; yayinNo: string; days: MgmDay[]; maps?: number[]; metinYok?: boolean };
 
 export const MGM_PAGE = 'https://pirireis.mgm.gov.tr/tahmin-raporlari/ucgunluk-tahmin';
 export const mgmMap = (n: number, v?: string) => `https://www.mgm.gov.tr/FTPDATA/analiz/deniz/3gun/gun${n}buyuk.png${v ? `?v=${v}` : ''}`;

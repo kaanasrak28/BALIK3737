@@ -36,6 +36,9 @@ export function Deniz() {
 
       <MgmMap key={`${cur.n}-${v}-${mgm?.fetchedAt ?? 0}`} srcs={mgmMapSrcs(mgm, cur.n, v)} alt={`MGM deniz tahmin haritası, ${longDate(cur.date)}`} />
       <div className="legend muted">Rakamlar rüzgâr kuvveti (bofor). Büyütmek için haritaya dokunun.</div>
+      {mgm?.metinYok && (
+        <div className="card warnbox small">MGM'nin yazılı bülteni şu an alınamıyor, fırtına uyarısı yazısı gösterilemiyor. Harita günceldir.</div>
+      )}
 
       {cur.firtina && (
         <div className="card badbox">
@@ -46,7 +49,7 @@ export function Deniz() {
 
       <p className="tiny muted" style={{ margin: '4px 16px 16px' }}>
         Kaynak: MGM 3 Günlük Haritalı Deniz Tahmin Bülteni
-        {mgm ? ` · yayın ${mgm.yayinNo} · kontrol ${timeHM(mgm.fetchedAt)} (${ago(mgm.fetchedAt)})` : ''}.{' '}
+        {mgm ? `${mgm.yayinNo ? ` · yayın ${mgm.yayinNo}` : ''} · kontrol ${timeHM(mgm.fetchedAt)} (${ago(mgm.fetchedAt)})` : ''}.{' '}
         <a href={MGM_PAGE} target="_blank" rel="noopener noreferrer">
           MGM'de aç <IconExternal width={12} height={12} />
         </a>
